@@ -21,6 +21,12 @@ data class CameraInfo(
     val stabilization: Boolean,
     val sensorOrientation: Int,
 ) {
+    /** The biggest size that keeps the shape of [size] and can do [fps]. */
+    fun biggest(size: String, fps: Int): String {
+        fun shape(s: String) = s.substringBefore('x').toFloat() / s.substringAfter('x').toInt()
+        return sizes.entries.firstOrNull { it.value >= fps && kotlin.math.abs(shape(it.key) - shape(size)) < 0.01f }?.key ?: size
+    }
+
     fun json(): JSONObject = JSONObject()
         .put("id", id).put("facing", facing).put("name", name)
         .put("sizes", JSONArray(sizes.keys)).put("fps", JSONArray(fps))
@@ -37,7 +43,7 @@ class Caps(val cameras: List<CameraInfo>, val codecs: List<String>, val maxBitra
     fun json(): JSONObject = JSONObject()
         .put("cameras", JSONArray(cameras.map { it.json() })).put("codecs", JSONArray(codecs))
         .put("max_bitrate", maxBitrate).put("audio", audio)
-        .put("record", false).put("snapshot", false) // phase 3
+        .put("record", true).put("snapshot", true)
 }
 
 class BadSetting(message: String) : Exception(message)
@@ -123,6 +129,9 @@ data class StreamSettings(
             ev = 0f, aeLock = false, awbLock = false, stabilization = stabilization && cam.stabilization,
         )
     }
+
+    /** What to actually capture when the phone is too hot: about half the work. */
+    fun eased(cam: CameraInfo) = copy(bitrate = bitrate / 2, fps = cam.fps.filter { it <= 30 }.maxOrNull()?.coerceAtMost(fps) ?: fps)
 
     fun json(): JSONObject = JSONObject()
         .put("camera_id", cameraId).put("size", size).put("fps", fps).put("codec", codec).put("bitrate", bitrate)

@@ -305,6 +305,16 @@ function renderControls() {
     row.textContent = `Phone battery ${camState.battery}%${camState.charging ? ' (charging)' : ''}${camState.temperature ? ` · ${camState.temperature.toFixed(0)} °C` : ''}`;
     box.append(row);
   }
+  for (const text of [
+    camState.hot && 'The phone is hot. Lower the frame rate or resolution, or move it out of the sun.',
+    camState.uploads > 0 && `${camState.uploads} file${camState.uploads > 1 ? 's' : ''} still copying from the phone.`,
+  ]) {
+    if (!text) continue;
+    const row = document.createElement('p');
+    row.className = 'note';
+    row.textContent = text;
+    box.append(row);
+  }
   const k = document.createElement('div');
   k.className = 'row';
   const kb = document.createElement('button');
@@ -349,7 +359,9 @@ function renderRec() {
   btn.textContent = hub || phone ? '■ Stop' : '● Rec';
   btn.disabled = !authed;
   const since = hub ? new Date(recStatus.since) : phone && camState.recording.since ? new Date(camState.recording.since) : null;
-  $('#recTime').textContent = since ? fmtDur((Date.now() - since) / 1000) + (hub && phone ? ' (both)' : hub ? ' (homelab)' : ' (phone)') : '';
+  $('#recTime').textContent = since ? fmtDur((Date.now() - since) / 1000) + (hub && phone ? ' (both)' : hub ? ' (homelab)' : ' (phone)') + (phone && camState.recording.bytes ? ` ${(camState.recording.bytes / 1e6).toFixed(0)} MB` : '') : '';
+  $('#recQuality').hidden = $('#recWhere').value === 'hub';
+  $('#recWhere').disabled = $('#recQuality').disabled = !authed || hub || phone;
 }
 setInterval(renderRec, 1000);
 
@@ -368,7 +380,7 @@ async function toggleRecord() {
       toast(where === 'hub' ? 'Saved on the homelab' : 'Stopped. The phone file will copy to the homelab.');
     } else {
       const where = $('#recWhere').value;
-      await api(`/api/cameras/${cam}/record`, { method: 'POST', body: JSON.stringify({ action: 'start', where, quality: 'high' }) });
+      await api(`/api/cameras/${cam}/record`, { method: 'POST', body: JSON.stringify({ action: 'start', where, quality: $('#recQuality').value }) });
       toast('Recording');
     }
     setTimeout(loadCams, 300);

@@ -2,9 +2,8 @@ package dev.ifeelsam.sightline.link
 
 import org.json.JSONObject
 import java.io.BufferedOutputStream
-import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
-import java.io.RandomAccessFile
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
@@ -32,6 +31,9 @@ class CameraClient(
 
     class Hub(val id: String, val name: String, val cameraId: String)
 
+    /** A finished file to copy to the hub. [open] may be called again for another try. */
+    class Outgoing(val name: String, val kind: String, val size: Long, val sha256: String, val open: () -> FileInputStream)
+
     /** Called on network threads. */
     interface Listener {
         /** Runs a hub command and returns null, or a plain-language error. */
@@ -45,7 +47,8 @@ class CameraClient(
         /** The hub needs a keyframe that is not in the buffer. */
         fun onNeedKeyframe()
 
-        fun onFile(file: File, error: String?)
+        /** A file has reached the hub, or could not be sent ([error]). */
+        fun onFile(file: Outgoing, error: String?)
     }
 
     /** One way to reach the hub, reconnected forever. */
@@ -86,8 +89,9 @@ class CameraClient(
         }
     }
 
-    private class Upload(val file: File, val kind: String, val sha256: String) {
-        val size = file.length()
+    private class Upload(val file: Outgoing) {
+        val size get() = file.size
+        val input by lazy(file.open)
         var id = 0
         var tries = 0
 
@@ -177,8 +181,8 @@ class CameraClient(
     }
 
     /** Copies a finished file to the hub, after everything queued before it. */
-    fun sendFile(file: File, kind: String, sha256: String) = lock.withLock {
-        uploads += Upload(file, kind, sha256)
+    fun sendFile(file: Outgoing) = lock.withLock {
+        uploads += Upload(file)
         wake.signalAll()
     }
 
@@ -230,6 +234,7 @@ class CameraClient(
 
     private fun connect(r: Route, host: String, port: Int) = Socket().use { socket ->
         socket.tcpNoDelay = true
+        socket.sendBufferSize = SEND_BUFFER // or an upload queues seconds of data ahead of live frames
         socket.connect(InetSocketAddress(host, port), DEAD_MS)
         socket.soTimeout = HELLO_MS
         val path = Path(r, socket)
@@ -453,8 +458,8 @@ class CameraClient(
             p.upload = f
             return Message(
                 Wire.FILE_OFFER,
-                JSONObject().put("file_id", f.id).put("name", f.file.name).put("kind", f.kind)
-                    .put("size", f.size).put("sha256", f.sha256).toString(),
+                JSONObject().put("file_id", f.id).put("name", f.file.name).put("kind", f.file.kind)
+                    .put("size", f.size).put("sha256", f.file.sha256).toString(),
             )
         }
         if (up.offset != up.size || up.doneSent) return null
@@ -466,8 +471,9 @@ class CameraClient(
         val at = up.offset
         val data = ByteArray(minOf(CHUNK.toLong(), up.size - at).toInt())
         try {
-            RandomAccessFile(up.file, "r").use { it.seek(at); it.readFully(data) }
-        } catch (e: IOException) {
+            val b = ByteBuffer.wrap(data)
+            while (b.hasRemaining()) if (up.input.channel.read(b, at + b.position()) < 0) throw IOException("the file got shorter")
+        } catch (e: Exception) { // IOException, or SecurityException when the person deleted it
             finish(p, up, "cannot read ${up.file.name}: ${e.message}")
             return
         }
@@ -499,6 +505,7 @@ class CameraClient(
             uploads.remove(up)
             wake.signalAll()
         }
+        if (up.offset >= 0) runCatching { up.input.close() }
         listener.onFile(up.file, error)
     }
 
@@ -510,5 +517,6 @@ class CameraClient(
         const val RETRY_MS = 500L
         const val PING_NS = 500_000_000L
         const val CHUNK = 64 shl 10
+        const val SEND_BUFFER = 256 shl 10
     }
 }

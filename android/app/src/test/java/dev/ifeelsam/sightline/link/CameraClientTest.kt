@@ -21,14 +21,16 @@ const val STREAMS = """{"type":"streams","video":{"codec":"h264","width":640,"he
 
 open class TestListener : CameraClient.Listener {
     val paths = CopyOnWriteArrayList<String>()
-    val files = CopyOnWriteArrayList<Pair<File, String?>>()
+    val files = CopyOnWriteArrayList<Pair<String, String?>>()
     @Volatile var token: String? = null
     override fun onControl(cmd: JSONObject): String? = if (cmd.getString("cmd") == "set") null else "no"
     override fun onPath(kind: String, state: PathState, detail: String) { paths += "$kind $state $detail".trim() }
     override fun onHub(hub: CameraClient.Hub, path: String, token: String?) { token?.let { this.token = it } }
     override fun onNeedKeyframe() {}
-    override fun onFile(file: File, error: String?) { files += file to error }
+    override fun onFile(file: CameraClient.Outgoing, error: String?) { files += file.name to error }
 }
+
+fun outgoing(f: File, sha256: String = "") = CameraClient.Outgoing(f.name, "recording", f.length(), sha256, f::inputStream)
 
 fun waitFor(what: String, seconds: Int = 5, ok: () -> Boolean) {
     val end = System.nanoTime() + seconds * 1_000_000_000L
@@ -212,7 +214,7 @@ class CameraClientTest {
         val a = accept(usb).also { it.welcome("primary") }
         client.wifi()
         val b = accept(wifi).also { it.welcome("standby") }
-        client.sendFile(f, "recording", "")
+        client.sendFile(outgoing(f))
         val offer = JSONObject(String(a.next(Wire.FILE_OFFER)))
         assertEquals(200_000, offer.getInt("size"))
         a.send(Wire.FILE_ACCEPT, """{"file_id":${offer.getInt("file_id")},"offset":0}""")
@@ -231,6 +233,6 @@ class CameraClientTest {
         }
         assertEquals(200_000, at)
         b.send(Wire.FILE_ACK, """{"file_id":$again,"ok":true}""")
-        waitFor("done") { listener.files == listOf(f to null) }
+        waitFor("done") { listener.files == listOf(f.name to null) }
     }
 }

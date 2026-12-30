@@ -11,6 +11,7 @@ import android.net.Network
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.OrientationEventListener
@@ -23,11 +24,16 @@ import dev.ifeelsam.sightline.media.AudioEncoder
 import dev.ifeelsam.sightline.media.Camera
 import dev.ifeelsam.sightline.media.Geometry
 import dev.ifeelsam.sightline.media.GlPipe
+import dev.ifeelsam.sightline.media.Mp4
+import dev.ifeelsam.sightline.media.Recorder
 import dev.ifeelsam.sightline.media.VideoEncoder
 import dev.ifeelsam.sightline.media.readCaps
 import org.json.JSONObject
-import java.io.File
+import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Ties the camera, the encoders and the hub connection together. Lives as long
@@ -60,6 +66,15 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
     private var camera: Camera? = null
     private var video: VideoEncoder? = null
     private var audio: AudioEncoder? = null
+    @Volatile private var recorder: Recorder? = null
+    private var recordingSince: Instant? = null
+    private var uploadRecording = false
+
+    /** Set while recording in a bigger size than the stream. */
+    private var recordSize: String? = null
+    private var openSize = ""
+    private var heat = PowerManager.THERMAL_STATUS_NONE
+    private var applied = settings
     private var landscape = false
     private var held = 0
     private var stopped = false
@@ -67,6 +82,8 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
     private val client = CameraClient(
         CameraClient.Identity(store.deviceId, store.name, "android", BuildConfig.VERSION_NAME), this,
     )
+    val library = Library(context)
+    private val outbox = Outbox(library, store, client) { handler.post { sendState() } }
     private val discovery = Discovery(context, handler, ::foundHub)
 
     private val battery = object : BroadcastReceiver() {
@@ -85,6 +102,10 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         }
     }
 
+    private val thermal = PowerManager.OnThermalStatusChangedListener { status ->
+        handler.post { if (!stopped && heat != status) { heat = status; change(null); sendState() } }
+    }
+
     fun start() {
         client.setCaps(caps.json())
         client.start()
@@ -92,7 +113,9 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         store.hub?.let(::useWifi)
         context.registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, handler)
         context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
+        context.getSystemService(PowerManager::class.java).addThermalStatusListener(context.mainExecutor, thermal)
         tilt.enable()
+        outbox.start()
         handler.post {
             orient()
             startEncoder()
@@ -105,8 +128,11 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         tilt.disable()
         context.unregisterReceiver(battery)
         context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
+        context.getSystemService(PowerManager::class.java).removeThermalStatusListener(thermal)
         client.stop()
         handler.post {
+            endRecording()
+            outbox.stop()
             stopped = true
             handler.removeCallbacksAndMessages(null)
             discovery.stop()
@@ -123,7 +149,21 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
     override fun onControl(cmd: JSONObject): String? = when (cmd.optString("cmd")) {
         "set" -> set(cmd)
         "keyframe" -> null.also { handler.post { video?.requestKeyframe() } }
+        "record_start" -> ask { startRecording(cmd.optString("quality", "high"), cmd.optBoolean("upload", true), it) }
+        "record_stop" -> ask { if (recorder == null) it.complete("The phone is not recording") else { endRecording(); it.complete(null) } }
+        "snapshot" -> ask { takePhoto(cmd.optBoolean("upload", true), it) }
         else -> "This version of the app cannot do that yet"
+    }
+
+    /** Runs [block] on the engine thread and waits for its answer: null, or an error. */
+    private fun ask(block: (CompletableFuture<String?>) -> Unit): String? {
+        val answer = CompletableFuture<String?>()
+        if (!handler.post { if (stopped) answer.complete("The camera is off") else block(answer) }) return "The camera is off"
+        return try {
+            answer.get(ANSWER_S, TimeUnit.SECONDS)
+        } catch (_: TimeoutException) {
+            "The phone took too long"
+        }
     }
 
     /** Changes settings; returns a plain-language error or null. */
@@ -139,22 +179,31 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         }
         settings = new.copy(focusPoint = null)
         store.settings = new.json().toString()
-        handler.post { if (!stopped) change(old, new) }
+        handler.post { if (!stopped) { change(new.focusPoint); sendState() } }
         return null
     }
 
-    private fun change(old: StreamSettings, new: StreamSettings) {
-        val reopen = new.cameraId != old.cameraId || new.size != old.size
-        if (reopen || new.fps != old.fps || new.codec != old.codec || new.keyframeInterval != old.keyframeInterval) {
-            if (reopen) camera?.close().also { camera = null }
+    /** What to capture now: the settings, or less when the phone is too hot. */
+    private fun wanted() = settings.let { if (heat >= PowerManager.THERMAL_STATUS_SEVERE && store.easeWhenHot) it.eased(caps.camera(it.cameraId)!!) else it }
+
+    /** The size the camera delivers. The stream is drawn smaller if a recording needs more. */
+    private fun cameraSize(s: StreamSettings) = recordSize?.takeIf { it in caps.camera(s.cameraId)!!.sizes } ?: s.size
+
+    /** Makes the hardware follow the settings, touching only what differs. */
+    private fun change(focusAt: Pair<Float, Float>?) {
+        val old = applied
+        val new = wanted()
+        applied = new
+        val reopen = new.cameraId != old.cameraId || cameraSize(new) != openSize
+        if (reopen) camera?.close().also { camera = null }
+        if (new.cameraId != old.cameraId || new.size != old.size || new.fps != old.fps || new.codec != old.codec || new.keyframeInterval != old.keyframeInterval) {
             orient()
             startEncoder()
         } else if (new.bitrate != old.bitrate) {
             video?.setBitrate(new.bitrate)
         }
-        if (reopen) startCamera() else camera?.apply(new, new.focusPoint?.let { (x, y) -> Geometry.toSensor(x, y, total()) })
+        if (reopen) startCamera() else camera?.apply(new, focusAt?.let { (x, y) -> Geometry.toSensor(x, y, total()) })
         if (new.audioBitrate != old.audioBitrate) startAudio() else audio?.mic = new.mic
-        sendState()
     }
 
     private fun sendState(i: Intent? = null) {
@@ -165,9 +214,12 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
                 i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0,
             )
         }
+        val r = recorder
         client.setState(
             settings.json().put("battery", power.first).put("charging", power.second).put("temperature", power.third)
-                .put("recording", JSONObject().put("state", "idle")),
+                .put("hot", heat >= PowerManager.THERMAL_STATUS_SEVERE).put("uploads", outbox.count)
+                .put("recording", if (r == null) JSONObject().put("state", "stopped") else JSONObject().put("state", "recording")
+                    .put("since", recordingSince.toString()).put("file", r.file.name).put("bytes", r.bytes)),
         )
         onChange()
     }
@@ -194,7 +246,8 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
 
     private fun startCamera() {
         if (stopped || camera != null) return
-        val s = settings
+        openSize = cameraSize(applied)
+        val s = applied.copy(size = openSize)
         pipe.setCameraSize(s.width, s.height)
         try {
             camera = Camera(context, handler, info(), pipe.input, s, ::cameraLost)
@@ -212,7 +265,7 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
 
     private fun startEncoder() {
         stopEncoder()
-        val s = settings
+        val s = applied
         val w = if (landscape) s.width else s.height
         val h = if (landscape) s.height else s.width
         try {
@@ -269,9 +322,82 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         val s = settings
         audioInfo = JSONObject().put("codec", "aac").put("sample_rate", AudioEncoder.RATE).put("channels", 1).put("bitrate", s.audioBitrate)
         audio = AudioEncoder(s.audioBitrate, s.mic, object : AudioEncoder.Output {
-            override fun onConfig(asc: ByteArray) = client.publishConfig(Wire.AUDIO, asc, streams())
-            override fun onFrame(ptsUs: Long, data: ByteArray) = client.publishFrame(Wire.AUDIO, false, ptsUs, data)
+            override fun onConfig(asc: ByteArray) {
+                sound = Mp4.Track("aac", asc, sampleRate = AudioEncoder.RATE, channels = 1)
+                client.publishConfig(Wire.AUDIO, asc, streams())
+            }
+
+            override fun onFrame(ptsUs: Long, data: ByteArray) {
+                client.publishFrame(Wire.AUDIO, false, ptsUs, data)
+                recorder?.audio(ptsUs, data)
+            }
         })
+    }
+
+    @Volatile private var sound: Mp4.Track? = null
+
+    // ---- recording and photos (engine thread) ----
+
+    val recording get() = recorder != null
+
+    private fun startRecording(quality: String, upload: Boolean, answer: CompletableFuture<String?>) {
+        if (recorder != null) return answer.complete("The phone is already recording").let {}
+        val part = library.newPart()
+        if (part.parentFile!!.usableSpace < 2 * Recorder.SPARE) return answer.complete("The phone is nearly full").let {}
+        val s = applied
+        val size = if (quality == "max") info().biggest(s.size, s.fps) else s.size
+        val long = size.substringBefore('x').toInt()
+        val short = size.substringAfter('x').toInt()
+        val w = if (landscape) long else short
+        val h = if (landscape) short else long
+        try {
+            val r = Recorder(part, w, h, s.fps, if (quality == "stream") s.bitrate else Recorder.bitrate(w, h, s.fps), sound.takeIf { audio != null }) { why ->
+                handler.post {
+                    val text = "Recording stopped: $why"
+                    report(text)
+                    handler.postDelayed({ if (problem == text) report(null) }, NOTICE_MS)
+                    endRecording()
+                }
+            }
+            pipe.setRecorder(r.surface, w, h)
+            recorder = r
+        } catch (e: Exception) { // MediaCodec throws many kinds
+            Log.w(TAG, "cannot record", e)
+            return answer.complete("This phone cannot record $size while streaming").let {}
+        }
+        recordingSince = Instant.now()
+        uploadRecording = upload
+        recordSize = size.takeIf { it != s.size }
+        if (recordSize != null) change(null) // reopens the camera in the bigger size
+        answer.complete(null)
+        recordingTick()
+    }
+
+    /** Keeps the size shown in the web page fresh. */
+    private fun recordingTick() {
+        if (recorder == null || stopped) return
+        sendState()
+        handler.postDelayed(::recordingTick, 5000)
+    }
+
+    private fun endRecording() {
+        val r = recorder ?: return
+        pipe.setRecorder(null, 0, 0)
+        recorder = null
+        if (r.stop()) outbox.recorded(r.file, uploadRecording) else r.file.delete()
+        if (recordSize != null) {
+            recordSize = null
+            if (!stopped) change(null)
+        }
+        sendState()
+    }
+
+    private fun takePhoto(upload: Boolean, answer: CompletableFuture<String?>) {
+        val cam = camera ?: return answer.complete("The camera is not running").let {}
+        cam.photo(total()) { jpeg, why ->
+            if (jpeg != null) outbox.photo(jpeg, upload)
+            answer.complete(if (jpeg != null) null else why)
+        }
     }
 
     private fun report(why: String?) {
@@ -329,10 +455,12 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
 
     override fun onNeedKeyframe() { handler.post { video?.requestKeyframe() } }
 
-    override fun onFile(file: File, error: String?) = Unit // phase 3
+    override fun onFile(file: CameraClient.Outgoing, error: String?) = outbox.done(file, error)
 
     private companion object {
         const val TAG = "Engine"
         const val RETRY_MS = 1000L
+        const val ANSWER_S = 6L
+        const val NOTICE_MS = 15_000L
     }
 }

@@ -29,4 +29,6 @@ What the owner (Sam) asked for, and choices already made. Newest at the bottom o
 - **Pairing tokens on the phone** are encrypted with an Android Keystore key directly (AndroidX's encrypted preferences are deprecated). The app has no backup: pairing belongs to one phone.
 - **The Quick Settings tile opens the app to start the camera**, because Android only lets a visible app take it. Stopping needs no app.
 - **The web page is on port 7702**, not 8080, which Sam uses for something else (2026-12-30). It sits next to the phone app's 7701.
+- **Recording on the phone** uses its own encoder, so the live stream, its settings and the network cannot affect it. "High" keeps the stream's size at about half a bit per pixel; "biggest size" also switches the camera to its largest size with the same shape, which freezes the live picture for a moment. Always H.264, because it uploads everywhere.
+- **Recordings and photos stay on the phone** (in the gallery) after they are copied to the hub, unless that is turned off in the app.
 - **No co-author trailers in commits** (owner's request).

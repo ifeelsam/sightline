@@ -113,6 +113,7 @@ class VideoEncoder(
         encoder.release()
         surface.release()
         thread.quitSafely()
+        if (Thread.currentThread() !== thread) thread.join(1000) // no more output after this
     }
 
     companion object {

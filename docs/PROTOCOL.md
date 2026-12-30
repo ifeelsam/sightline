@@ -160,8 +160,9 @@ All events have `"type"`. Defined types:
 - `state`: the full current camera state; sent on connect and after any
   change: `camera_id`, `size`, `fps`, `codec`, `bitrate`, `zoom`, `torch`,
   `focus` (`mode`, `distance`), `exposure` (`ev`, `lock`), `awb_lock`,
-  `stabilization`, `mic`, `recording` (`state`, `since`), `battery` (%),
-  `charging`, `temperature` (°C). `server/tools/fakecam` sends an example.
+  `stabilization`, `mic`, `recording` (`state`, `since`, `file`, `bytes`),
+  `battery` (%), `charging`, `temperature` (°C), `hot` (bool: too hot to go on
+  like this), `uploads` (files still to be copied to the hub). `server/tools/fakecam` sends an example.
 - `caps`: what the phone can do: cameras (id, facing, sizes, fps ranges, zoom
   range, torch, manual focus, EV range, stabilization modes), codecs, max
   bitrate.

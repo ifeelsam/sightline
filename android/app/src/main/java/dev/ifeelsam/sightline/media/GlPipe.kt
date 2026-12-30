@@ -36,6 +36,7 @@ class GlPipe {
     private var uTex = 0
     private lateinit var texture: SurfaceTexture
     private var encoder: Target? = null
+    private var recorder: Target? = null
     private var preview: Target? = null
     private var cameraWidth = 0
     private var cameraHeight = 0
@@ -119,6 +120,9 @@ class GlPipe {
 
     fun setEncoder(surface: Surface?, width: Int, height: Int) = onGl { encoder = swap(encoder, surface, width, height) }
 
+    /** A second encoder, for recording on the phone in better quality than the stream. */
+    fun setRecorder(surface: Surface?, width: Int, height: Int) = onGl { recorder = swap(recorder, surface, width, height) }
+
     fun setPreview(surface: Surface?, width: Int, height: Int) = onGl { preview = swap(preview, surface, width, height) }
 
     private fun swap(old: Target?, surface: Surface?, width: Int, height: Int): Target? {
@@ -150,16 +154,20 @@ class GlPipe {
         val sideways = (kotlin.math.abs(st[0]) < .5f) != (turned % 180 != 0)
         val aspect = if (sideways) cameraHeight.toFloat() / cameraWidth else cameraWidth.toFloat() / cameraHeight
 
-        encoder?.let {
-            render(it, aspect)
-            EGLExt.eglPresentationTimeANDROID(display, it.surface, captureTime(texture.timestamp))
-            if (!EGL14.eglSwapBuffers(display, it.surface)) encoder = swap(it, null, 0, 0)
-        }
+        val time = captureTime(texture.timestamp)
+        encoder?.let { if (!encode(it, aspect, time)) encoder = swap(it, null, 0, 0) }
+        recorder?.let { if (!encode(it, aspect, time)) recorder = swap(it, null, 0, 0) }
         preview?.let {
             render(it, aspect)
             EGL14.eglSwapInterval(display, 0) // never let the screen slow down the stream
             if (!EGL14.eglSwapBuffers(display, it.surface)) preview = swap(it, null, 0, 0)
         }
+    }
+
+    private fun encode(t: Target, aspect: Float, time: Long): Boolean {
+        render(t, aspect)
+        EGLExt.eglPresentationTimeANDROID(display, t.surface, time)
+        return EGL14.eglSwapBuffers(display, t.surface)
     }
 
     /** Fits the picture into the target, with black bars if the shapes differ. */
@@ -192,6 +200,7 @@ class GlPipe {
     fun release() {
         onGl {
             encoder = swap(encoder, null, 0, 0)
+            recorder = swap(recorder, null, 0, 0)
             preview = swap(preview, null, 0, 0)
             input.release()
             texture.release()

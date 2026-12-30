@@ -250,6 +250,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         toggle("Microphone", "mic", s.mic)
         if (cam.torch) toggle("Light", "torch", s.torch)
         if (cam.stabilization) toggle("Stabilization", "stabilization", s.stabilization) { if (it) "on" else "off" }
+        val store = Store(this)
+        val keep = Switch(this).apply { text = "Keep recordings on the phone after copying them to the hub"; isChecked = store.keepAfterUpload; minHeight = dp(48) }
+        val ease = Switch(this).apply { text = "Lower the quality when the phone gets hot"; isChecked = store.easeWhenHot; minHeight = dp(48) }
+        list.addView(keep)
+        list.addView(ease)
+        picks += { store.keepAfterUpload = keep.isChecked; store.easeWhenHot = ease.isChecked }
         list.addView(TextView(this).apply { text = "Version ${BuildConfig.VERSION_NAME}. More controls are in the hub's web page." })
 
         AlertDialog.Builder(this).setTitle("Settings").setView(ScrollView(this).apply { addView(padded(list)) })

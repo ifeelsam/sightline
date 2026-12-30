@@ -88,7 +88,7 @@ class HubInteropTest {
 
         val file = File.createTempFile("interop", ".mp4").apply { deleteOnExit(); writeBytes(ByteArray(40_000_000) { (it * 31 shr 3).toByte() }) }
         val sha = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        c.sendFile(file, "recording", sha)
+        c.sendFile(outgoing(file, sha))
         val folder = File(recordings!!, camera()!!.getString("id"))
         waitFor("part of the upload") { File(folder, file.name + ".part").length() > 1_000_000 }
         usb.pull()

@@ -2,6 +2,7 @@ package dev.ifeelsam.sightline.media
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraAccessException
@@ -9,11 +10,13 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureRequest.Builder
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
+import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.util.Log
@@ -104,6 +107,10 @@ class Camera(
     private var session: CameraCaptureSession? = null
     private var closed = false
 
+    /** Full-size photos, next to the video. Null if the camera cannot do both. */
+    private var photos: ImageReader? = traits[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]!!.getOutputSizes(ImageFormat.JPEG)
+        ?.maxByOrNull { it.width.toLong() * it.height }?.let { ImageReader.newInstance(it.width, it.height, ImageFormat.JPEG, 2) }
+
     /** The last tapped point on the sensor; kept while the focus mode is auto or locked. */
     private var point: Pair<Float, Float>? = null
 
@@ -127,15 +134,22 @@ class Camera(
         }, handler)
     }
 
-    private fun startSession(camera: CameraDevice) = camera.createCaptureSession(
-        SessionConfiguration(SessionConfiguration.SESSION_REGULAR, listOf(OutputConfiguration(target)), { handler.post(it) }, object : CameraCaptureSession.StateCallback() {
+    private fun startSession(camera: CameraDevice): Unit = camera.createCaptureSession(
+        SessionConfiguration(SessionConfiguration.SESSION_REGULAR, listOfNotNull(target, photos?.surface).map(::OutputConfiguration), { handler.post(it) }, object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(s: CameraCaptureSession) {
                 if (closed) return
                 session = s
                 attempt { s.setRepeatingRequest(request(camera).build(), null, handler) }
             }
 
-            override fun onConfigureFailed(s: CameraCaptureSession) = lost("The camera does not accept ${settings.size} at ${settings.fps} fps")
+            override fun onConfigureFailed(s: CameraCaptureSession) {
+                if (closed) return
+                if (photos == null) return lost("The camera does not accept ${settings.size} at ${settings.fps} fps")
+                Log.w("Camera", "no photos at ${settings.size}")
+                photos?.close()
+                photos = null
+                attempt { startSession(camera) }
+            }
         }).apply { sessionParameters = request(camera).build() },
     )
 
@@ -156,7 +170,38 @@ class Camera(
         }
     }
 
-    private fun request(camera: CameraDevice): Builder = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+    /** Takes a photo turned by [rotation] without stopping the video. [done] gets the JPEG, or null and the reason. */
+    fun photo(rotation: Int, done: (ByteArray?, String) -> Unit) {
+        val camera = device
+        val open = session
+        val reader = photos
+        if (camera == null || open == null) return done(null, "The camera is not running")
+        if (reader == null) return done(null, "This camera cannot take photos at ${settings.size}. Try a smaller size")
+        var answered = false
+        fun answer(jpeg: ByteArray?, why: String) {
+            if (answered) return
+            answered = true
+            reader.setOnImageAvailableListener(null, null)
+            done(jpeg, why)
+        }
+        reader.setOnImageAvailableListener({ r ->
+            r.acquireNextImage()?.use { image -> answer(image.planes[0].buffer.let { b -> ByteArray(b.remaining()).also(b::get) }, "") }
+        }, handler)
+        try {
+            val r = request(camera, CameraDevice.TEMPLATE_VIDEO_SNAPSHOT).apply {
+                addTarget(reader.surface)
+                set(CaptureRequest.JPEG_ORIENTATION, rotation)
+                set(CaptureRequest.JPEG_QUALITY, 95.toByte())
+            }.build()
+            open.capture(r, object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureFailed(s: CameraCaptureSession, q: CaptureRequest, f: CaptureFailure) = answer(null, "The camera could not take the photo")
+            }, handler)
+        } catch (e: Exception) { // CameraAccessException, IllegalStateException
+            answer(null, "The camera could not take the photo: ${e.message}")
+        }
+    }
+
+    private fun request(camera: CameraDevice, template: Int = CameraDevice.TEMPLATE_RECORD): Builder = camera.createCaptureRequest(template).apply {
         val s = settings
         addTarget(target)
         set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange(s.fps))
@@ -235,5 +280,7 @@ class Camera(
         session = null
         runCatching { device?.close() }
         device = null
+        photos?.close()
+        photos = null
     }
 }

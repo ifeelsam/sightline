@@ -34,12 +34,29 @@ class Store(context: Context) {
         get() = prefs.getString("settings", null)
         set(v) = put("settings", v)
 
+    /** Files still to be copied to the hub, see Outbox. */
+    var outbox: String?
+        get() = prefs.getString("outbox", null)
+        set(v) = put("outbox", v)
+
+    var keepAfterUpload: Boolean
+        get() = prefs.getBoolean("keep_after_upload", true)
+        set(v) = prefs.edit().putBoolean("keep_after_upload", v).apply()
+
+    /** Lower the quality of the stream when the phone gets hot. */
+    var easeWhenHot: Boolean
+        get() = prefs.getBoolean("ease_when_hot", false)
+        set(v) = prefs.edit().putBoolean("ease_when_hot", v).apply()
+
     var hub: SavedHub?
         get() = prefs.getString("hub_host", null)?.let {
             SavedHub(prefs.getString("hub_id", "")!!, prefs.getString("hub_name", "")!!, it, prefs.getInt("hub_port", DEFAULT_PORT))
         }
         set(v) = prefs.edit().putString("hub_id", v?.id).putString("hub_name", v?.name).putString("hub_host", v?.host)
             .putInt("hub_port", v?.port ?: DEFAULT_PORT).apply()
+
+    /** Whether some hub, over USB or Wi-Fi, has this phone as its camera. */
+    val paired get() = prefs.all.keys.any { it.startsWith("token.") }
 
     fun token(hubId: String): String? {
         val saved = prefs.getString("token.$hubId", null) ?: return null
