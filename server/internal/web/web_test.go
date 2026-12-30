@@ -147,6 +147,31 @@ func TestAPIAnswers(t *testing.T) {
 	}
 }
 
+func TestOtherWebSitesCannotWatch(t *testing.T) {
+	for _, tc := range []struct {
+		origin, forwarded string
+		blocked           bool
+	}{
+		{"", "", false}, // not a browser
+		{"http://hub:7702", "", false},
+		{"https://cam.example", "cam.example", false}, // behind a reverse proxy
+		{"http://evil.example", "", true},
+		{"http://hub:80", "", true},
+		{"null", "", true},
+	} {
+		r := httptest.NewRequest("GET", "http://hub:7702/ws/stream/cam", nil)
+		r.Header.Set("Upgrade", "websocket")
+		r.Header.Set("Sec-WebSocket-Key", "x")
+		r.Header.Set("Origin", tc.origin)
+		r.Header.Set("X-Forwarded-Host", tc.forwarded)
+		w := httptest.NewRecorder() // cannot be upgraded, so allowed requests fail later
+		upgrade(w, r)
+		if (w.Code == http.StatusForbidden) != tc.blocked {
+			t.Errorf("Origin %q: status %d", tc.origin, w.Code)
+		}
+	}
+}
+
 // A viewer must get "init" and then a keyframe before anything else, whether it
 // joins with a cached picture or in the middle of a stream.
 func TestStreamStartsWithInitThenKeyframe(t *testing.T) {

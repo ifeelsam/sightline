@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,10 +25,21 @@ type wsConn struct {
 	bw *bufio.Writer
 }
 
+func sameHost(origin string, hosts ...string) bool {
+	u, err := url.Parse(origin)
+	return err == nil && u.Host != "" && slices.ContainsFunc(hosts, func(h string) bool { return strings.EqualFold(h, u.Host) })
+}
+
 func upgrade(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || r.Header.Get("Sec-WebSocket-Key") == "" {
 		http.Error(w, "websocket expected", http.StatusBadRequest)
 		return nil, errors.New("not a websocket request")
+	}
+	// Browsers let any web site open a WebSocket to a homelab address, so check
+	// where the page came from. Other programs send no Origin.
+	if o := r.Header.Get("Origin"); o != "" && !sameHost(o, r.Host, r.Header.Get("X-Forwarded-Host")) {
+		http.Error(w, "not allowed from another web site", http.StatusForbidden)
+		return nil, errors.New("websocket from another web site")
 	}
 	hj, ok := w.(http.Hijacker)
 	if !ok {
