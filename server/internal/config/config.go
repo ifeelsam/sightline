@@ -70,7 +70,7 @@ type Server struct {
 	HTTP    string // web UI, API and browser streams
 	RTSP    string // RTSP for OBS/VLC; empty disables
 	App     string // phone-app connections (Wi-Fi and adb reverse)
-	USB     bool   // reach the app over USB without USB debugging (Linux)
+	USB     bool   // reach the app over USB on iPhones, and without USB debugging (Linux)
 	PIN     string // protects controls and Wi-Fi pairing; "auto" generates one, "off" disables
 	DataDir string
 }
@@ -145,8 +145,9 @@ server:
   rtsp: ":8554"
   # Where the phone app connects (Wi-Fi, and USB through adb reverse).
   app: ":7701"
-  # Also reach the app over USB when USB debugging is off (Linux). The phone then
-  # offers no file transfer while plugged in; false leaves such phones alone.
+  # Also reach the app over USB on iPhones (needs usbmuxd), and on Android phones
+  # with USB debugging off (Linux). Those then offer no file transfer while
+  # plugged in; false leaves such phones alone.
   usb: true
   # Needed to change camera settings and to pair a phone over Wi-Fi.
   # "auto" makes one up on first start (see the log or "sightline pin"); "off" disables it.

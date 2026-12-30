@@ -36,6 +36,7 @@ import (
 	"github.com/ifeelsam/sightline/server/internal/relay"
 	"github.com/ifeelsam/sightline/server/internal/rtsp"
 	"github.com/ifeelsam/sightline/server/internal/scrcpy"
+	"github.com/ifeelsam/sightline/server/internal/usbmux"
 	"github.com/ifeelsam/sightline/server/internal/web"
 	"github.com/ifeelsam/sightline/server/internal/wire"
 )
@@ -200,6 +201,8 @@ func cmdRun(args []string) error {
 	go func() {
 		defer close(usbDone)
 		if cfg.Server.USB {
+			iphones := &usbmux.Listener{Log: log, Handle: func(c net.Conn) { in.Handle(c, wire.PathUSBMux) }}
+			go iphones.Run(usbCtx)
 			usb := &aoa.Listener{Log: log, Handle: func(c net.Conn) { in.Handle(c, wire.PathAOA) }}
 			usb.Run(usbCtx)
 		}
@@ -476,9 +479,19 @@ func cmdDoctor(args []string) error {
 		}
 	}
 
+	iphones, muxErr := usbmux.Devices(ctx)
+	if len(iphones) > 0 && cfg.Server.USB {
+		fmt.Println("iPhones")
+		ok("%d on a cable: open the Sightline app on it to stream", len(iphones))
+	}
+
 	fmt.Println("ADB")
 	client := adb.Client{Binary: cfg.ADB.Binary}
 	v, err := client.Version(ctx)
+	if err != nil && len(iphones) > 0 && problems == 0 {
+		warn("adb not usable: %v (only Android phones need it)", err)
+		return nil
+	}
 	if err != nil {
 		bad("adb not usable: %v", err)
 		hint("install Android platform-tools (Arch: android-tools, Debian/Ubuntu: adb)")
@@ -506,10 +519,17 @@ func cmdDoctor(args []string) error {
 			warn("%s is offline (replug, or toggle debugging)", d.Serial)
 		}
 	}
+	if len(phones) == 0 && len(iphones) > 0 && problems == 0 {
+		ok("no Android phone with USB debugging, only the iPhone")
+		return nil
+	}
 	if len(phones) == 0 {
 		bad("no phone connected")
 		hint("USB: enable Developer options > USB debugging and plug the phone in")
 		hint("Wi-Fi: enable Developer options > Wireless debugging, then \"sightline pair\"")
+		if muxErr != nil {
+			hint("iPhone over USB: install usbmuxd (Linux: the usbmuxd package; Windows: iTunes)")
+		}
 		return errors.New("no phone found")
 	}
 	for _, p := range phones {

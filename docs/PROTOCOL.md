@@ -54,7 +54,9 @@ compatibility).
 The camera dials the hub (Wi-Fi: hub address from mDNS `_sightline._tcp`, a
 QR code or manual entry; USB/ADB: `adb reverse tcp:7701 tcp:7701` then dial
 `127.0.0.1:7701`; AOA: the USB pipe is the connection). For iPhone over USB the
-hub dials the camera through usbmuxd; after that the roles are identical.
+hub dials the camera through usbmuxd, on port 7701 of the phone, where the app
+listens for connections from the cable only (127.0.0.1); after that the roles
+are identical.
 
 **AOA.** The hub introduces itself as manufacturer `Sightline`, model `Hub`.
 The cable has no "connect", so either side may find leftovers of an earlier
