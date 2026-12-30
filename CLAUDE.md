@@ -26,7 +26,7 @@ cd server
 gofmt -l .            # must print nothing
 go vet ./...
 go test ./...         # unit tests; MP4 tests need ffmpeg/ffprobe
-./scripts/e2e-hub.sh  # whole hub against the fake phone app (needs ffmpeg, curl, python3)
+./scripts/e2e-hub.sh  # whole hub against the fake phone app (needs ffmpeg, curl, python3, Node 22.7+)
 ```
 Tools for testing without a phone:
 - `server/tools/fakecam`: fake **Sightline app** (protocol client, multipath, controls, audio).
@@ -37,4 +37,4 @@ Tools for testing without a phone:
 Android builds happen in GitHub Actions (see ROADMAP phase 2). Whenever you can run Gradle locally, do so before pushing.
 
 ## Not yet verified on real hardware
-Nothing has run on a real phone yet. The web UI has been syntax-checked and its WebSocket protocol tested, but it hasn't been opened in a real browser. Phase 1 includes doing that with Playwright/Chromium if available, or asking Sam to try it.
+Nothing has run on a real phone yet. The web UI has been checked in Chromium with the fake phone only; OBS, Safari and Firefox are untested.
