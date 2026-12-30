@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"time"
 )
@@ -232,12 +233,12 @@ func Advertise(ctx context.Context, s Service, log *slog.Logger) {
 		seen := map[string]bool{}
 		ifs, _ := net.Interfaces()
 		for _, ifi := range ifs {
-			ips := ipv4s(ifi)
-			if ifi.Flags&net.FlagUp == 0 || ifi.Flags&net.FlagMulticast == 0 || ifi.Flags&net.FlagLoopback != 0 || len(ips) == 0 {
+			nets := ipv4s(ifi)
+			if ifi.Flags&net.FlagUp == 0 || ifi.Flags&net.FlagMulticast == 0 || ifi.Flags&net.FlagLoopback != 0 || len(nets) == 0 {
 				continue
 			}
 			seen[ifi.Name] = true
-			key := net.IP.String(ips[0])
+			key := nets[0].String()
 			if a, ok := active[ifi.Name]; ok {
 				if a.ips == key {
 					continue
@@ -250,7 +251,11 @@ func Advertise(ctx context.Context, s Service, log *slog.Logger) {
 				continue
 			}
 			active[ifi.Name] = iface{conn, key}
-			go serve(conn, s.records(ips))
+			var ips []net.IP
+			for _, n := range nets {
+				ips = append(ips, n.IP)
+			}
+			go serve(conn, s.records(ips), nets)
 		}
 		for name := range active {
 			if !seen[name] {
@@ -269,18 +274,25 @@ func Advertise(ctx context.Context, s Service, log *slog.Logger) {
 	}
 }
 
-func ipv4s(ifi net.Interface) []net.IP {
+func ipv4s(ifi net.Interface) []*net.IPNet {
 	addrs, _ := ifi.Addrs()
-	var out []net.IP
+	var out []*net.IPNet
 	for _, a := range addrs {
 		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
-			out = append(out, n.IP.To4())
+			out = append(out, &net.IPNet{IP: n.IP.To4(), Mask: n.Mask})
 		}
 	}
 	return out
 }
 
-func serve(conn *net.UDPConn, recs []record) {
+// onLink reports whether ip is on one of the networks. Linux hands a query to
+// the sockets of every interface; without this check the one for Docker's
+// network would tell a phone on Wi-Fi to use an address it cannot reach.
+func onLink(ip net.IP, nets []*net.IPNet) bool {
+	return slices.ContainsFunc(nets, func(n *net.IPNet) bool { return n.Contains(ip) })
+}
+
+func serve(conn *net.UDPConn, recs []record, nets []*net.IPNet) {
 	hello := message(0, nil, recs[1:], nil, defaultTTL, false)
 	conn.WriteToUDP(hello, group)
 	again := time.AfterFunc(time.Second, func() { conn.WriteToUDP(hello, group) })
@@ -290,6 +302,9 @@ func serve(conn *net.UDPConn, recs []record) {
 		n, from, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			return
+		}
+		if !onLink(from.IP, nets) {
+			continue
 		}
 		legacy := from.Port != group.Port
 		if reply, unicast := answer(buf[:n], recs, legacy); reply != nil {

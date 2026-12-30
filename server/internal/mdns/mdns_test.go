@@ -65,3 +65,12 @@ func TestMalformedQueries(t *testing.T) {
 		answer(good[:i], recs, false) // nor may a cut-off one panic
 	}
 }
+
+func TestAnswersOnlyItsOwnNetwork(t *testing.T) {
+	docker := []*net.IPNet{{IP: net.IPv4(172, 19, 0, 1).To4(), Mask: net.CIDRMask(16, 32)}}
+	wifi := []*net.IPNet{{IP: net.IPv4(192, 168, 1, 10).To4(), Mask: net.CIDRMask(24, 32)}}
+	phone := net.IPv4(192, 168, 1, 77)
+	if onLink(phone, docker) || !onLink(phone, wifi) {
+		t.Error("a phone on Wi-Fi must hear only the Wi-Fi address")
+	}
+}
