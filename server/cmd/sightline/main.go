@@ -51,6 +51,7 @@ Usage:
   sightline pin                    show the PIN for controls and Wi-Fi pairing
   sightline cameras                list a USB phone's cameras (app-free mode)
   sightline pair HOST:PORT [CODE]  pair wireless debugging (app-free mode over Wi-Fi)
+  sightline webcam                 show a camera as a webcam for calls (Linux, needs ffmpeg)
   sightline usb-rule | sudo sh     allow USB phones without USB debugging (Linux, once)
   sightline version
 
@@ -75,6 +76,8 @@ func main() {
 		err = cmdInit(args)
 	case "pair":
 		err = cmdPair(args)
+	case "webcam":
+		err = cmdWebcam(args)
 	case "usb-rule":
 		err = cmdUSBRule()
 	case "pin":
