@@ -38,6 +38,8 @@ jobs:
           if command -v go; then exit 1; fi
           sh < install.sh
           curl -f http://localhost:7702/api/info
+          ~/.local/bin/sightline usb-rule | sudo sh
+          udevadm verify /etc/udev/rules.d/70-sightline.rules
           # Updating keeps the settings, and a taken port is explained.
           sed -i 's/":7702"/":9000"/' ~/.config/sightline/config.yaml
           sh < install.sh | tee out.txt

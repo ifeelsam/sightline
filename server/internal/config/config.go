@@ -70,6 +70,7 @@ type Server struct {
 	HTTP    string // web UI, API and browser streams
 	RTSP    string // RTSP for OBS/VLC; empty disables
 	App     string // phone-app connections (Wi-Fi and adb reverse)
+	USB     bool   // reach the app over USB without USB debugging (Linux)
 	PIN     string // protects controls and Wi-Fi pairing; "auto" generates one, "off" disables
 	DataDir string
 }
@@ -144,6 +145,9 @@ server:
   rtsp: ":8554"
   # Where the phone app connects (Wi-Fi, and USB through adb reverse).
   app: ":7701"
+  # Also reach the app over USB when USB debugging is off (Linux). The phone then
+  # offers no file transfer while plugged in; false leaves such phones alone.
+  usb: true
   # Needed to change camera settings and to pair a phone over Wi-Fi.
   # "auto" makes one up on first start (see the log or "sightline pin"); "off" disables it.
   pin: auto
@@ -180,7 +184,7 @@ func Defaults() Config {
 			Facing: "back", Size: "1920x1080", FPS: 30, Codec: "h264",
 			BitrateWired: 20_000_000, BitrateWireless: 12_000_000, KeyframeInterval: 1,
 		},
-		Server:  Server{Name: "homelab", HTTP: ":7702", RTSP: ":8554", App: ":7701", PIN: "auto"},
+		Server:  Server{Name: "homelab", HTTP: ":7702", RTSP: ":8554", App: ":7701", USB: true, PIN: "auto"},
 		Record:  Record{MaxGB: 50},
 		Forward: Forward{WriteTimeout: 5 * time.Second},
 		Relay: Relay{
@@ -328,6 +332,8 @@ func (c *Config) set(section, key, v string) error {
 		c.Server.HTTP = v
 	case "server.rtsp":
 		c.Server.RTSP = v
+	case "server.usb":
+		c.Server.USB, err = strconv.ParseBool(v)
 	case "server.app":
 		c.Server.App = v
 	case "server.pin":

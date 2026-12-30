@@ -69,7 +69,7 @@ main() {
   port="$(sed -n "s/^ *http: *[\"']\{0,1\}[^\"'#]*:\([0-9][0-9]*\).*/\1/p" "$conf/sightline/config.yaml" | head -n 1)"
   page="http://localhost:${port:-7702}"
 
-  command -v adb >/dev/null 2>&1 || echo "Note: phones on a USB cable need adb (Debian/Ubuntu: sudo apt install adb, Arch: android-tools, macOS: brew install android-platform-tools)."
+  command -v adb >/dev/null 2>&1 || echo "Note: phones with USB debugging on need adb (Debian/Ubuntu: sudo apt install adb, Arch: android-tools, macOS: brew install android-platform-tools)."
   case ":$PATH:" in
     *":$prefix/bin:"*) cmd=sightline ;;
     *) cmd="$prefix/bin/sightline" ;;
@@ -99,6 +99,7 @@ main() {
   echo "  On this computer:   $page"
   echo "  From other devices: use this computer's address instead of localhost"
   echo "  PIN for controls:   $("$prefix/bin/sightline" pin)"
+  [ -f /etc/udev/rules.d/70-sightline.rules ] || echo "To allow phones on a USB cable:  $cmd usb-rule | sudo sh"
   echo "To keep it running while you are logged out:  sudo loginctl enable-linger $(id -un)"
   echo "Guide: https://github.com/ifeelsam/sightline/blob/main/docs/GUIDE.md"
 }

@@ -18,13 +18,16 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"os/user"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/ifeelsam/sightline/server/internal/adb"
+	"github.com/ifeelsam/sightline/server/internal/aoa"
 	"github.com/ifeelsam/sightline/server/internal/config"
 	"github.com/ifeelsam/sightline/server/internal/hub"
 	"github.com/ifeelsam/sightline/server/internal/ingest"
@@ -48,6 +51,7 @@ Usage:
   sightline pin                    show the PIN for controls and Wi-Fi pairing
   sightline cameras                list a USB phone's cameras (app-free mode)
   sightline pair HOST:PORT [CODE]  pair wireless debugging (app-free mode over Wi-Fi)
+  sightline usb-rule | sudo sh     allow USB phones without USB debugging (Linux, once)
   sightline version
 
 Common flag: -config PATH (default %s)
@@ -71,6 +75,8 @@ func main() {
 		err = cmdInit(args)
 	case "pair":
 		err = cmdPair(args)
+	case "usb-rule":
+		err = cmdUSBRule()
 	case "pin":
 		err = cmdPIN(args)
 	case "version", "-v", "--version":
@@ -185,6 +191,16 @@ func cmdRun(args []string) error {
 		return portError("phone app", "server.app", cfg.Server.App, err)
 	}
 	go in.Serve(appLn)
+	usbCtx, stopUSB := context.WithCancel(context.Background())
+	defer stopUSB()
+	usbDone := make(chan struct{})
+	go func() {
+		defer close(usbDone)
+		if cfg.Server.USB {
+			usb := &aoa.Listener{Log: log, Handle: func(c net.Conn) { in.Handle(c, wire.PathAOA) }}
+			usb.Run(usbCtx)
+		}
+	}()
 
 	// App-free mode (scrcpy over ADB), paused while an app camera is online.
 	var relayDone chan struct{}
@@ -255,8 +271,9 @@ func cmdRun(args []string) error {
 	}
 	appLn.Close()
 	in.Shutdown()
+	stopUSB()
 	// Let app-free mode close the camera on the phone, and mDNS say goodbye.
-	for _, done := range []chan struct{}{relayDone, mdnsDone} {
+	for _, done := range []chan struct{}{relayDone, mdnsDone, usbDone} {
 		if done != nil {
 			select {
 			case <-done:
@@ -443,6 +460,19 @@ func cmdDoctor(args []string) error {
 		ok("embedded camera server (scrcpy %s) verified", scrcpy.Version)
 	}
 
+	if phones := aoa.Phones(); len(phones) > 0 && cfg.Server.USB {
+		fmt.Println("Phones without USB debugging")
+		for _, p := range phones {
+			if p.Allowed {
+				ok("%s: open the Sightline app on it to stream", nonEmpty(p.Model, "phone"))
+				continue
+			}
+			bad("%s: this user may not use its USB port", nonEmpty(p.Model, "phone"))
+			hint("run: sightline usb-rule | sudo sh")
+			problems++
+		}
+	}
+
 	fmt.Println("ADB")
 	client := adb.Client{Binary: cfg.ADB.Binary}
 	v, err := client.Version(ctx)
@@ -579,6 +609,29 @@ func portError(what, setting, addr string, err error) error {
 		return fmt.Errorf("%s port %s is used by another program; change %s in the settings file", what, addr, setting)
 	}
 	return fmt.Errorf("%s port: %w", what, err)
+}
+
+// cmdUSBRule prints a script that lets this user's group open phones on USB.
+func cmdUSBRule() error {
+	if runtime.GOOS != "linux" {
+		return errors.New("only needed on Linux")
+	}
+	u, err := user.Current()
+	if err != nil {
+		return err
+	}
+	if u.Uid == "0" {
+		return errors.New("run it as your normal user, with sudo only after the pipe: sightline usb-rule | sudo sh")
+	}
+	fmt.Printf(`cat > /etc/udev/rules.d/70-sightline.rules <<'EOF'
+# Lets the Sightline hub reach phones over USB: file transfer mode, then accessory mode.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:060101:*|*:ffff00:*", GROUP="%s", MODE="0660"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0-5]", GROUP="%[1]s", MODE="0660"
+EOF
+udevadm control --reload
+echo "Done. Unplug the phone and plug it in again."
+`, u.Gid)
+	return nil
 }
 
 func cmdInit(args []string) error {
