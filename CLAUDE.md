@@ -27,6 +27,7 @@ gofmt -l .            # must print nothing
 go vet ./...
 go test ./...         # unit tests; MP4 tests need ffmpeg/ffprobe
 ./scripts/e2e-hub.sh  # whole hub against the fake phone app (needs ffmpeg, curl, python3, Node 22.7+)
+./scripts/e2e-app-free.sh  # app-free mode against a fake adb and phone
 ```
 Tools for testing without a phone:
 - `server/tools/fakecam`: fake **Sightline app** (protocol client, multipath, controls, audio).

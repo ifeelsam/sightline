@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A stand-in for `adb` used by scripts/failover.sh. It pretends one phone
+# A stand-in for `adb` used by scripts/e2e-app-free.sh. It pretends one phone
 # (hardware serial R58TEST) is attached over USB and/or Wi-Fi, as listed in
 # $FAKE_ADB_STATE/devices. Port forwards point at fakephone instances whose
 # ports are in $FAKE_ADB_STATE/port_usb and port_wifi.
@@ -14,6 +14,7 @@ case "${1:-}" in
   version) echo "Android Debug Bridge version 1.0.41 (fake)"; exit 0 ;;
   devices) echo "List of devices attached"; cat "$S/devices"; exit 0 ;;
   mdns) echo "List of discovered mdns services"; exit 0 ;;
+  reverse) exit 0 ;;
   connect) echo "failed to connect to $2"; exit 0 ;;
   push) touch "$S/pushed"; echo "$2: 1 file pushed"; exit 0 ;;
   forward)
@@ -41,6 +42,7 @@ case "${1:-}" in
       CLASSPATH=*)
         echo "$serial $cmd" >> "$S/server_cmds"
         echo "[server] INFO: Device: [Fake] Phone (Android 14)"
+        echo $$ >> "$S/sessions"
         exec sleep 3600 ;;
     esac
     exit 0 ;;

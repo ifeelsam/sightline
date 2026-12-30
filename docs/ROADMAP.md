@@ -20,7 +20,7 @@ Work top to bottom. Tick `[x]` as tasks land (in the same commit as the work). E
 - [x] Open the UI in a real browser (Playwright + Chromium if installable, else ask Sam). Check that Live and Delay modes play, audio unmutes, controls render from caps, the recordings tab works, and the clean view suits OBS. Fix what's broken.
   - Checked in Chromium with the fake phone, on localhost (WebCodecs) and plain `http://` (MSE fallback). Not checked: OBS itself, Safari, Firefox, H.265.
 - [x] Unit tests for `web` (auth: cookie signing, rate limit, PIN-off mode; API errors; WebSocket init/keyframe-first) and `record` (quota, recovery of `.part.mp4`, new file on codec change)
-- [ ] App-free mode end-to-end script again (the old `e2e.sh`/`failover.sh` were removed in the restructure): `tools/fakephone` + `scripts/fake-adb` → hub → check the "usb" camera via RTSP; plus pause/resume when `fakecam` connects and disconnects
+- [x] App-free mode end-to-end script again (the old `e2e.sh`/`failover.sh` were removed in the restructure): `tools/fakephone` + `scripts/fake-adb` → hub → check the "usb" camera via RTSP; plus pause/resume when `fakecam` connects and disconnects
 - [ ] mDNS advertisement `_sightline._tcp` (stdlib UDP multicast responder) so the app finds the hub with no typing; TXT: `name`, `app_port`, `http_port`, `id`
 - [ ] Hub identity: stable `hub_id` in data_dir; include it in WELCOME so a phone can tell hubs apart
 - [ ] `/api/pairings` list/revoke (PIN-protected) and a "Paired phones" section in the UI

@@ -165,6 +165,7 @@ func cmdRun(args []string) error {
 	go in.Serve(appLn)
 
 	// App-free mode (scrcpy over ADB), paused while an app camera is online.
+	var relayDone chan struct{}
 	if cfg.Device.Mode != config.ModeOff || *debugSource != "" {
 		cam := h.Camera("usb", "Phone (app-free)", "scrcpy")
 		r := relay.New(cfg, cam, log)
@@ -177,7 +178,8 @@ func cmdRun(args []string) error {
 			}
 			return false
 		}
-		go r.Run(ctx)
+		relayDone = make(chan struct{})
+		go func() { r.Run(ctx); close(relayDone) }()
 	}
 	if cfg.Device.Mode != config.ModeOff && *debugSource == "" {
 		go keepADBReverse(ctx, adb.Client{Binary: cfg.ADB.Binary}, cfg.Server.App, log)
@@ -222,6 +224,12 @@ func cmdRun(args []string) error {
 		}
 	}
 	appLn.Close()
+	if relayDone != nil { // let it close the camera on the phone and its adb forward
+		select {
+		case <-relayDone:
+		case <-shut.Done():
+		}
+	}
 	return nil
 }
 
