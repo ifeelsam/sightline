@@ -62,7 +62,7 @@
 
     <div id="filesTab" class="tab" hidden>
       <div class="row"><button id="refreshFiles" class="ghost">Refresh</button></div>
-      <ul id="files"></ul>
+      <ul id="files" class="list"></ul>
     </div>
 
     <div id="useTab" class="tab" hidden>
@@ -77,6 +77,11 @@
       <p class="note">Add the browser source in OBS, then press <b>Start Virtual Camera</b>. Zoom, Meet, Teams and Discord will list it as “OBS Virtual Camera” on Windows, macOS and Linux.</p>
       <h3>Phone app</h3>
       <p class="note" id="pairNote"></p>
+      <div id="phonesBox" hidden>
+        <h3>Paired phones</h3>
+        <p class="note">These can connect over Wi-Fi without a PIN.</p>
+        <ul id="phones" class="list"></ul>
+      </div>
     </div>
   </aside>
 </main>

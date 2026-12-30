@@ -31,6 +31,7 @@
 | `record` | recording manager, recordings folder, quota, crash recovery |
 | `rtsp` | RTSP **server** (read-only) and RTSP **publisher** (forward) |
 | `web` | HTTP API, PIN auth (HMAC cookies, rate limit), WebSocket media, embedded UI |
+| `mdns` | advertises the hub as `_sightline._tcp` so the app finds it |
 | `config` | small YAML-subset config with validation |
 
 `cmd/sightline` wires them together and keeps `adb reverse tcp:7701` alive for every USB phone, so the app reaches the hub over the cable with no setup.

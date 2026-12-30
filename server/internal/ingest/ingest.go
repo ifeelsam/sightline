@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -31,6 +32,7 @@ const (
 // Config for the ingest server.
 type Config struct {
 	HubName string
+	HubID   string
 	PIN     string // pairing PIN for Wi-Fi cameras
 	DataDir string // pairings.json lives here
 	// FilesDir receives phone recordings and snapshots (<dir>/<camera>/...).
@@ -119,7 +121,7 @@ func (s *Server) Handle(conn net.Conn, forcedPath string) {
 	d := s.device(hello)
 	p := &path{id: hello.PathID, kind: hello.Path, conn: conn, w: w, dev: d, last: time.Now(), ready: make(chan struct{})}
 	role, resume := d.attach(p, hello)
-	welcome := wire.Welcome{Proto: 1, Hub: s.cfg.HubName, CameraID: d.cam.ID, Role: role, ResumeFrom: resume, Token: newToken}
+	welcome := wire.Welcome{Proto: 1, Hub: s.cfg.HubName, HubID: s.cfg.HubID, CameraID: d.cam.ID, Role: role, ResumeFrom: resume, Token: newToken}
 	conn.SetWriteDeadline(time.Now().Add(deadAfter))
 	err = w.WriteJSON(wire.TWelcome, welcome)
 	close(p.ready)
@@ -137,6 +139,62 @@ func (s *Server) Handle(conn net.Conn, forcedPath string) {
 	err = p.readLoop(r)
 	close(done)
 	d.detach(p, err)
+}
+
+// Shutdown says goodbye to every camera and closes its connections.
+func (s *Server) Shutdown() {
+	s.closePaths(func(*device, *path) bool { return true }, "hub is stopping")
+}
+
+func (s *Server) closePaths(which func(*device, *path) bool, reason string) {
+	s.mu.Lock()
+	var ps []*path
+	for _, d := range s.devs {
+		d.mu.Lock()
+		for _, p := range d.paths {
+			if which(d, p) {
+				ps = append(ps, p)
+			}
+		}
+		d.mu.Unlock()
+	}
+	s.mu.Unlock()
+	for _, p := range ps {
+		<-p.ready
+		p.conn.SetWriteDeadline(time.Now().Add(500 * time.Millisecond))
+		p.w.WriteJSON(wire.TBye, map[string]string{"reason": reason})
+		p.conn.Close()
+	}
+}
+
+// Pairing describes a paired phone. ID is also its camera id.
+type Pairing struct {
+	ID     string    `json:"id"`
+	Name   string    `json:"name"`
+	Paired time.Time `json:"paired"`
+}
+
+// Pairings lists the phones that may connect over Wi-Fi, newest first.
+func (s *Server) Pairings() []Pairing {
+	s.pair.mu.Lock()
+	defer s.pair.mu.Unlock()
+	out := []Pairing{}
+	for dev, p := range s.pair.m {
+		out = append(out, Pairing{ID: shortID(dev), Name: p.Name, Paired: p.Paired})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Paired.After(out[j].Paired) })
+	return out
+}
+
+// Unpair forgets a phone and drops its Wi-Fi connections. It must enter the PIN
+// again, or be plugged in over USB. It reports whether the phone was known.
+func (s *Server) Unpair(id string) bool {
+	if !s.pair.remove(id) {
+		return false
+	}
+	s.closePaths(func(d *device, p *path) bool { return shortID(d.id) == id && !wire.IsUSB(p.kind) }, "pairing required: this phone was removed on the hub")
+	s.log.Info("phone unpaired", "camera", id)
+	return true
 }
 
 func isLoopback(a net.Addr) bool {
@@ -565,10 +623,28 @@ func (p *pairings) issue(dev, name string) string {
 		return e.token
 	}
 	p.m[dev] = pairing{TokenHash: hashToken(tok), Name: name, Paired: time.Now(), token: tok}
-	data, _ := json.MarshalIndent(p.m, "", "  ")
+	p.save()
 	p.mu.Unlock()
+	return tok
+}
+
+func (p *pairings) remove(id string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for dev := range p.m {
+		if shortID(dev) == id {
+			delete(p.m, dev)
+			p.save()
+			return true
+		}
+	}
+	return false
+}
+
+// save must be called with p.mu held.
+func (p *pairings) save() {
+	data, _ := json.MarshalIndent(p.m, "", "  ")
 	if err := os.MkdirAll(filepath.Dir(p.path), 0o700); err == nil {
 		os.WriteFile(p.path, data, 0o600)
 	}
-	return tok
 }

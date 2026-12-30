@@ -80,12 +80,20 @@ The hub answers WELCOME, or BYE and closes:
 {
   "proto": 1,
   "hub": "homelab",
+  "hub_id": "stable id of this hub, also in the mDNS TXT record",
   "camera_id": "short id the hub uses in URLs",
   "role": "primary | standby",
   "resume_from": 123000,
   "token": "pairing token to store (only when newly paired)"
 }
 ```
+
+**Discovery.** The hub advertises `_sightline._tcp` over mDNS. The SRV record
+points at the app port; the TXT record has `name`, `id` (the `hub_id` above),
+`app_port` and `http_port`.
+
+**Leaving.** A side that closes on purpose sends BYE first. When the hub says
+BYE while restarting, the camera simply keeps reconnecting.
 
 **Trust.** USB paths (AOA, and adb/usbmux connections arriving from the local
 machine) are trusted: physical access is the pairing. A Wi-Fi connection must

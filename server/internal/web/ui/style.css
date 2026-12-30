@@ -49,11 +49,11 @@ button:disabled, select:disabled, input:disabled { opacity: .45; cursor: not-all
 .ctl input[type=range] { width: 100%; accent-color: var(--accent); }
 .ctl .val { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .row { display: flex; gap: 8px; margin: 8px 0; }
-#files { list-style: none; margin: 0; padding: 0; }
-#files li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-#files .meta { color: var(--muted); font-size: 12px; }
-#files .acts { grid-row: span 2; display: flex; gap: 4px; align-items: center; }
-#files a { color: var(--accent); text-decoration: none; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.list .meta { color: var(--muted); font-size: 12px; }
+.list .acts { grid-row: span 2; display: flex; gap: 4px; align-items: center; }
+.list a { color: var(--accent); text-decoration: none; }
 code.copy { display: block; padding: 8px; background: #0b0c0e; border: 1px solid var(--line); border-radius: 8px; word-break: break-all; cursor: copy; font-size: 12px; }
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(320px, 90vw); }
 dialog::backdrop { background: #0008; }

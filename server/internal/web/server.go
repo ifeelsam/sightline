@@ -27,6 +27,7 @@ import (
 
 	"github.com/ifeelsam/sightline/server/internal/h26x"
 	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/ingest"
 	"github.com/ifeelsam/sightline/server/internal/mp4"
 	"github.com/ifeelsam/sightline/server/internal/record"
 	"github.com/ifeelsam/sightline/server/internal/wire"
@@ -47,6 +48,13 @@ type Config struct {
 	SecretDir string // where the cookie-signing secret is kept
 	RTSPPort  int    // for the "use in OBS" hints; 0 = disabled
 	Version   string
+	Pairings  Pairings // nil hides the paired phones
+}
+
+// Pairings manages the phones allowed to connect over Wi-Fi.
+type Pairings interface {
+	Pairings() []ingest.Pairing
+	Unpair(id string) bool
 }
 
 // Extra lets main add per-camera details (paths) without import cycles.
@@ -93,6 +101,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/cameras/{id}/control", s.auth(s.control))
 	mux.HandleFunc("POST /api/cameras/{id}/record", s.auth(s.record))
 	mux.HandleFunc("POST /api/cameras/{id}/snapshot", s.auth(s.snapshot))
+	mux.HandleFunc("GET /api/pairings", s.auth(s.pairings))
+	mux.HandleFunc("DELETE /api/pairings/{id}", s.auth(s.unpair))
 	mux.HandleFunc("GET /api/recordings", s.recordings)
 	mux.HandleFunc("GET /files/{path...}", s.file)
 	mux.HandleFunc("DELETE /api/recordings/{path...}", s.auth(s.deleteFile))
@@ -352,6 +362,22 @@ func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := c.Control(wire.Control{"cmd": "snapshot", "upload": true}); err != nil {
 		errJSON(w, 502, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) pairings(w http.ResponseWriter, r *http.Request) {
+	list := []ingest.Pairing{}
+	if s.cfg.Pairings != nil {
+		list = s.cfg.Pairings.Pairings()
+	}
+	writeJSON(w, 200, list)
+}
+
+func (s *Server) unpair(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Pairings == nil || !s.cfg.Pairings.Unpair(r.PathValue("id")) {
+		errJSON(w, 404, errors.New("no such phone"))
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})

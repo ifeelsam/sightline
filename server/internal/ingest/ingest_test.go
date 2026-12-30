@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -201,5 +202,64 @@ func TestPathsPairingAtOnceShareAToken(t *testing.T) {
 	}
 	if a, b := p.issue("dev", "Phone"), p.issue("dev", "Phone"); a != b || !p.valid("dev", a) {
 		t.Fatal("the second path invalidated the first path's token")
+	}
+}
+
+func TestUnpairAndShutdown(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	dir := t.TempDir()
+	srv, _ := New(Config{HubName: "test", HubID: "abc", PIN: "4321", DataDir: dir, FilesDir: dir}, hub.New(), log)
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer ln.Close()
+	go srv.Serve(ln)
+	connect := func(path, pin, token string) (*wire.Reader, wire.Welcome, wire.Msg) {
+		conn, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		wire.NewWriter(conn).WriteJSON(wire.THello, wire.Hello{Proto: 1, DeviceID: "phone", PathID: path, Path: path, PIN: pin, Token: token})
+		r := wire.NewReader(conn)
+		m, err := r.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var w wire.Welcome
+		json.Unmarshal(m.Payload, &w)
+		return r, w, m
+	}
+	untilBye := func(r *wire.Reader) bool {
+		for {
+			m, err := r.Read()
+			if err != nil {
+				return false
+			}
+			if m.Type == wire.TBye {
+				return true
+			}
+		}
+	}
+	wifi, welcome, _ := connect(wire.PathWiFi, "4321", "")
+	if welcome.HubID != "abc" || welcome.Token == "" {
+		t.Fatalf("welcome: %+v", welcome)
+	}
+	ps := srv.Pairings()
+	if len(ps) != 1 || ps[0].ID != welcome.CameraID {
+		t.Fatalf("pairings: %+v", ps)
+	}
+	if srv.Unpair("nobody") || !srv.Unpair(ps[0].ID) {
+		t.Fatal("unpair")
+	}
+	if !untilBye(wifi) {
+		t.Fatal("the removed phone was not told")
+	}
+	if _, _, m := connect(wire.PathWiFi, "", welcome.Token); m.Type != wire.TBye {
+		t.Fatal("a removed phone got back in with its old token")
+	}
+	usb, _, _ := connect(wire.PathADB, "", "")
+	srv.Shutdown()
+	if !untilBye(usb) {
+		t.Fatal("no goodbye on shutdown")
 	}
 }

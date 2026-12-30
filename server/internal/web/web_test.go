@@ -87,7 +87,8 @@ func TestLoginUnlocksControls(t *testing.T) {
 
 func TestEveryChangeNeedsThePIN(t *testing.T) {
 	routes := [][2]string{{"POST", "/api/cameras/cam/control"}, {"POST", "/api/cameras/cam/record"},
-		{"POST", "/api/cameras/cam/snapshot"}, {"DELETE", "/api/recordings/cam/a.mp4"}}
+		{"POST", "/api/cameras/cam/snapshot"}, {"DELETE", "/api/recordings/cam/a.mp4"},
+		{"DELETE", "/api/pairings/cam"}}
 	locked, _ := newServer(t, "4321")
 	open, _ := newServer(t, "")
 	for _, r := range routes {
@@ -130,6 +131,7 @@ func TestAPIAnswers(t *testing.T) {
 		want               string
 	}{
 		{"GET", "/api/recordings", "", 200, "[]"}, // not null: the UI loops over it
+		{"GET", "/api/pairings", "", 200, "[]"},
 		{"GET", "/api/info", "", 200, `"authed":true`},
 		{"GET", "/api/cameras", "", 200, `"id":"cam"`},
 		{"POST", "/api/cameras/cam/control", `nonsense`, 400, "error"},

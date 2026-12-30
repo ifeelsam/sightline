@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -27,6 +28,7 @@ import (
 	"github.com/ifeelsam/sightline/server/internal/config"
 	"github.com/ifeelsam/sightline/server/internal/hub"
 	"github.com/ifeelsam/sightline/server/internal/ingest"
+	"github.com/ifeelsam/sightline/server/internal/mdns"
 	"github.com/ifeelsam/sightline/server/internal/record"
 	"github.com/ifeelsam/sightline/server/internal/relay"
 	"github.com/ifeelsam/sightline/server/internal/rtsp"
@@ -122,6 +124,21 @@ func resolvePIN(cfg config.Config) (string, error) {
 	}
 }
 
+// loadHubID returns this hub's stable random id, creating it on first start.
+func loadHubID(dir string) (string, error) {
+	p := filepath.Join(dir, "hub-id")
+	if b, err := os.ReadFile(p); err == nil && len(strings.TrimSpace(string(b))) == 16 {
+		return strings.TrimSpace(string(b)), nil
+	}
+	b := make([]byte, 8)
+	rand.Read(b)
+	id := hex.EncodeToString(b)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	return id, os.WriteFile(p, []byte(id+"\n"), 0o600)
+}
+
 func cmdRun(args []string) error {
 	fs, path := flags("run")
 	level := fs.String("log-level", "info", "debug, info, warn or error")
@@ -150,11 +167,16 @@ func cmdRun(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	hubID, err := loadHubID(cfg.DataDir())
+	if err != nil {
+		return err
+	}
+
 	h := hub.New()
 	rec := record.NewManager(cfg.RecordDir(), int64(cfg.Record.MaxGB*1e9), log)
 
 	// Phone-app connections.
-	in, err := ingest.New(ingest.Config{HubName: cfg.Server.Name, PIN: pin, DataDir: cfg.DataDir(), FilesDir: cfg.RecordDir()}, h, log)
+	in, err := ingest.New(ingest.Config{HubName: cfg.Server.Name, HubID: hubID, PIN: pin, DataDir: cfg.DataDir(), FilesDir: cfg.RecordDir()}, h, log)
 	if err != nil {
 		return err
 	}
@@ -200,7 +222,7 @@ func cmdRun(args []string) error {
 	}
 
 	// Web UI and API.
-	ws := web.New(web.Config{Name: cfg.Server.Name, PIN: pin, SecretDir: cfg.DataDir(), RTSPPort: rtspPort, Version: version}, h, rec,
+	ws := web.New(web.Config{Name: cfg.Server.Name, PIN: pin, SecretDir: cfg.DataDir(), RTSPPort: rtspPort, Version: version, Pairings: in}, h, rec,
 		func(id string) map[string]any { return map[string]any{"paths": in.Paths(id)} }, log)
 	httpLn, err := net.Listen("tcp", cfg.Server.HTTP)
 	if err != nil {
@@ -208,6 +230,14 @@ func cmdRun(args []string) error {
 	}
 	srv := &http.Server{Handler: ws.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(httpLn)
+
+	var mdnsDone chan struct{}
+	if app := appLn.Addr().(*net.TCPAddr); !app.IP.IsLoopback() {
+		mdnsDone = make(chan struct{})
+		svc := mdns.Service{Instance: cfg.Server.Name + " " + hubID[:4], Type: "_sightline._tcp", Host: "sightline-" + hubID[:8], Port: app.Port,
+			TXT: []string{"name=" + cfg.Server.Name, "id=" + hubID, fmt.Sprintf("app_port=%d", app.Port), fmt.Sprintf("http_port=%d", httpLn.Addr().(*net.TCPAddr).Port)}}
+		go func() { mdns.Advertise(ctx, svc, log); close(mdnsDone) }()
+	}
 
 	log.Info("sightline is running", "version", version, "web", "http://"+displayAddr(httpLn.Addr()), "app_port", appLn.Addr().String(),
 		"rtsp_port", rtspPort, "recordings", cfg.RecordDir())
@@ -224,10 +254,14 @@ func cmdRun(args []string) error {
 		}
 	}
 	appLn.Close()
-	if relayDone != nil { // let it close the camera on the phone and its adb forward
-		select {
-		case <-relayDone:
-		case <-shut.Done():
+	in.Shutdown()
+	// Let app-free mode close the camera on the phone, and mDNS say goodbye.
+	for _, done := range []chan struct{}{relayDone, mdnsDone} {
+		if done != nil {
+			select {
+			case <-done:
+			case <-shut.Done():
+			}
 		}
 	}
 	return nil

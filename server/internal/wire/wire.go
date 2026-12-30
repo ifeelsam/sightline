@@ -199,6 +199,7 @@ type Hello struct {
 type Welcome struct {
 	Proto      int    `json:"proto"`
 	Hub        string `json:"hub"`
+	HubID      string `json:"hub_id"`
 	CameraID   string `json:"camera_id"`
 	Role       string `json:"role"`
 	ResumeFrom uint64 `json:"resume_from"`

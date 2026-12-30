@@ -170,6 +170,7 @@ function bindUI() {
       document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === t));
       document.querySelectorAll('.tab').forEach((x) => (x.hidden = x.id !== t.dataset.tab));
       if (t.dataset.tab === 'filesTab') loadFiles();
+      if (t.dataset.tab === 'useTab') loadPhones();
     };
   }
   $('#refreshFiles').onclick = loadFiles;
@@ -199,6 +200,7 @@ function renderLock() {
   $('#lockBtn').textContent = !info.pin_required ? 'Controls open' : authed ? 'Lock controls' : 'Unlock controls';
   $('#lockBtn').disabled = !info.pin_required;
   $('#lockedNote').hidden = authed;
+  loadPhones();
   renderControls();
 }
 
@@ -423,6 +425,35 @@ async function loadFiles() {
     const meta = document.createElement('span');
     meta.className = 'meta';
     meta.textContent = `${f.camera} · ${f.source} · ${(f.size / 1e6).toFixed(1)} MB · ${new Date(f.time).toLocaleString()}`;
+    li.append(name, acts, meta);
+    ul.append(li);
+  }
+}
+
+async function loadPhones() {
+  $('#phonesBox').hidden = !authed;
+  if (!authed) return;
+  const phones = await api('/api/pairings').catch(() => []);
+  const ul = $('#phones');
+  ul.innerHTML = phones.length ? '' : '<li class="note">None yet.</li>';
+  for (const p of phones) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = p.name || p.id;
+    const acts = document.createElement('span');
+    acts.className = 'acts';
+    const del = document.createElement('button');
+    del.className = 'ghost';
+    del.textContent = 'Remove';
+    del.onclick = async () => {
+      if (!confirm(`Remove ${name.textContent}? It will need the PIN to connect over Wi-Fi again.`)) return;
+      await api(`/api/pairings/${p.id}`, { method: 'DELETE' }).catch((e) => toast(e.message));
+      loadPhones();
+    };
+    acts.append(del);
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = `Paired ${new Date(p.paired).toLocaleString()}`;
     li.append(name, acts, meta);
     ul.append(li);
   }
