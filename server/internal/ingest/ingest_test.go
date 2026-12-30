@@ -2,9 +2,11 @@ package ingest
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -151,4 +153,46 @@ func waitFor(t *testing.T, ok func() bool) {
 		time.Sleep(25 * time.Millisecond)
 	}
 	t.Fatal("condition not reached")
+}
+
+// USB and Wi-Fi often connect in the same instant (hub restart, app start).
+// Whatever the order, the camera must settle on USB and its frames must arrive.
+func TestPathsConnectingAtOnceSettleOnUSB(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	h := hub.New()
+	dir := t.TempDir()
+	srv, err := New(Config{HubName: "test", PIN: "4321", DataDir: dir, FilesDir: dir}, h, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go srv.Serve(ln)
+	for i := range 100 {
+		id := fmt.Sprintf("dev-%d", i)
+		cam := camclient.New(camclient.Config{DeviceID: id, Name: id, Platform: "test", PIN: "4321", Log: log})
+		ctx, cancel := context.WithCancel(context.Background())
+		k := &killable{}
+		go cam.Run(ctx, []camclient.Dialer{
+			{Path: wire.PathWiFi, Dial: k.dial(ln.Addr().String())},
+			{Path: wire.PathADB, Dial: k.dial(ln.Addr().String())},
+		})
+		waitFor(t, func() bool { return len(srv.Paths(shortID(id))) == 2 })
+		time.Sleep(5 * time.Millisecond) // let the last role message land
+		waitFor(t, func() bool { return cam.Primary() == wire.PathADB })
+		cancel()
+	}
+}
+
+func TestPathsPairingAtOnceShareAToken(t *testing.T) {
+	p, err := loadPairings(filepath.Join(t.TempDir(), "pairings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b := p.issue("dev", "Phone"), p.issue("dev", "Phone"); a != b || !p.valid("dev", a) {
+		t.Fatal("the second path invalidated the first path's token")
+	}
 }

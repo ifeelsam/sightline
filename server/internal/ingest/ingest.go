@@ -117,10 +117,13 @@ func (s *Server) Handle(conn net.Conn, forcedPath string) {
 	conn.SetReadDeadline(time.Time{})
 
 	d := s.device(hello)
-	p := &path{id: hello.PathID, kind: hello.Path, conn: conn, w: w, dev: d, last: time.Now()}
+	p := &path{id: hello.PathID, kind: hello.Path, conn: conn, w: w, dev: d, last: time.Now(), ready: make(chan struct{})}
 	role, resume := d.attach(p, hello)
 	welcome := wire.Welcome{Proto: 1, Hub: s.cfg.HubName, CameraID: d.cam.ID, Role: role, ResumeFrom: resume, Token: newToken}
-	if err := w.WriteJSON(wire.TWelcome, welcome); err != nil {
+	conn.SetWriteDeadline(time.Now().Add(deadAfter))
+	err = w.WriteJSON(wire.TWelcome, welcome)
+	close(p.ready)
+	if err != nil {
 		d.detach(p, err)
 		return
 	}
@@ -189,6 +192,12 @@ type path struct {
 	mu       sync.Mutex
 	last     time.Time
 	rtt      time.Duration
+	ready    chan struct{} // closed once WELCOME, always the first message, is out
+}
+
+func (p *path) control(cmd wire.Control) error {
+	<-p.ready
+	return p.w.WriteJSON(wire.TControl, cmd)
 }
 
 func (p *path) touch() {
@@ -225,9 +234,14 @@ func (d *device) attach(p *path, h wire.Hello) (role string, resume uint64) {
 	return "standby", d.nextSeq
 }
 
-// demoteOthers tells every other path it is now standby.
+// demoteOthers tells every other path it is now standby, unless a better path
+// has taken over in the meantime (it does its own demoting).
 func (d *device) demoteOthers(primary *path) {
 	d.mu.Lock()
+	if d.primary != primary {
+		d.mu.Unlock()
+		return
+	}
 	var others []*path
 	for _, p := range d.paths {
 		if p != primary {
@@ -236,7 +250,7 @@ func (d *device) demoteOthers(primary *path) {
 	}
 	d.mu.Unlock()
 	for _, p := range others {
-		p.w.WriteJSON(wire.TControl, wire.Control{"id": 0, "cmd": "set_role", "role": "standby"})
+		p.control(wire.Control{"id": 0, "cmd": "set_role", "role": "standby"})
 	}
 }
 
@@ -278,7 +292,7 @@ func (d *device) detach(p *path, cause error) {
 		return
 	}
 	log.Warn("primary path lost; switching", "to", best.kind, "resume_from", resume, "err", cause)
-	if err := best.w.WriteJSON(wire.TControl, wire.Control{"id": 0, "cmd": "set_role", "role": "primary", "resume_from": resume}); err != nil {
+	if err := best.control(wire.Control{"id": 0, "cmd": "set_role", "role": "primary", "resume_from": resume}); err != nil {
 		best.conn.Close()
 		return
 	}
@@ -443,7 +457,7 @@ func (d *device) Control(cmd wire.Control, timeout time.Duration) (json.RawMessa
 		msg[k] = v
 	}
 	msg["id"] = id
-	if err := target.w.WriteJSON(wire.TControl, msg); err != nil {
+	if err := target.control(msg); err != nil {
 		return nil, err
 	}
 	select {
@@ -509,6 +523,7 @@ type pairing struct {
 	TokenHash string    `json:"token_sha256"`
 	Name      string    `json:"name"`
 	Paired    time.Time `json:"paired"`
+	token     string    // only in memory, see issue
 }
 
 func loadPairings(path string) (*pairings, error) {
@@ -543,7 +558,13 @@ func (p *pairings) issue(dev, name string) string {
 	rand.Read(b)
 	tok := hex.EncodeToString(b)
 	p.mu.Lock()
-	p.m[dev] = pairing{TokenHash: hashToken(tok), Name: name, Paired: time.Now()}
+	// USB and Wi-Fi often pair at the same moment. Give both the same token, or
+	// the phone may keep the one that the other path has just replaced.
+	if e := p.m[dev]; e.token != "" && time.Since(e.Paired) < 30*time.Second {
+		p.mu.Unlock()
+		return e.token
+	}
+	p.m[dev] = pairing{TokenHash: hashToken(tok), Name: name, Paired: time.Now(), token: tok}
 	data, _ := json.MarshalIndent(p.m, "", "  ")
 	p.mu.Unlock()
 	if err := os.MkdirAll(filepath.Dir(p.path), 0o700); err == nil {
