@@ -211,7 +211,7 @@ type File struct {
 
 // List returns finished files, newest first.
 func (m *Manager) List() []File {
-	var out []File
+	out := []File{} // never nil: the API must send [], not null
 	filepath.Walk(m.Dir, func(p string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || strings.HasSuffix(p, ".part") || strings.Contains(p, ".part.") || strings.HasSuffix(p, ".tmp") {
 			return nil
