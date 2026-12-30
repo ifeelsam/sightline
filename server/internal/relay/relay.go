@@ -27,7 +27,7 @@ var errRestart = errors.New("restarting with new camera settings")
 // Relay runs app-free mode: it streams a phone camera through ADB and the
 // embedded scrcpy server into a hub camera.
 type Relay struct {
-	cfg config.Config
+	cfg config.Config // used by the running session; Control only changes next
 	adb adb.Client
 	log *slog.Logger
 	cam *hub.Camera
@@ -39,6 +39,7 @@ type Relay struct {
 	DebugSource string
 
 	mu       sync.Mutex
+	next     config.Config // settings for the next session
 	hwCache  map[string]string
 	lastHW   string
 	lastAddr string
@@ -47,7 +48,7 @@ type Relay struct {
 }
 
 func New(cfg config.Config, cam *hub.Camera, log *slog.Logger) *Relay {
-	r := &Relay{cfg: cfg, adb: adb.Client{Binary: cfg.ADB.Binary}, log: log, cam: cam,
+	r := &Relay{cfg: cfg, next: cfg, adb: adb.Client{Binary: cfg.ADB.Binary}, log: log, cam: cam,
 		hwCache: map[string]string{}, caps: map[string]json.RawMessage{}}
 	cam.SetController(r)
 	return r
@@ -103,6 +104,7 @@ func (r *Relay) session(ctx context.Context) error {
 	defer cancel(nil)
 	r.mu.Lock()
 	r.restart = cancel
+	r.cfg = r.next
 	r.mu.Unlock()
 
 	var s *stream
@@ -151,7 +153,7 @@ func (r *Relay) session(ctx context.Context) error {
 			}
 		}()
 	}
-	r.publishState()
+	r.publishState(r.cfg)
 	err = r.pump(ctx, s, transport)
 	if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) {
 		return cause
@@ -224,8 +226,8 @@ func (r *Relay) loadCaps(ctx context.Context, c candidate) {
 	r.cam.SetCaps(caps)
 }
 
-func (r *Relay) publishState() {
-	c := r.cfg.Camera
+func (r *Relay) publishState(cfg config.Config) {
+	c := cfg.Camera
 	id := c.ID
 	if id == "" {
 		id = c.Facing
@@ -244,7 +246,7 @@ func (r *Relay) Control(cmd wire.Control, _ time.Duration) (json.RawMessage, err
 		return nil, errors.New("app-free mode cannot do that; install the Sightline app for full control")
 	}
 	r.mu.Lock()
-	next := r.cfg
+	next := r.next
 	r.mu.Unlock()
 	for k, v := range cmd {
 		switch k {
@@ -276,13 +278,13 @@ func (r *Relay) Control(cmd wire.Control, _ time.Duration) (json.RawMessage, err
 		return nil, err
 	}
 	r.mu.Lock()
-	r.cfg = next
+	r.next = next
 	restart := r.restart
 	r.mu.Unlock()
 	if restart != nil {
 		restart(errRestart)
 	}
-	r.publishState()
+	r.publishState(next)
 	return json.RawMessage(`{"ok":true}`), nil
 }
 
