@@ -123,12 +123,17 @@ class CameraClient(
         wake.signalAll()
     }
 
-    /** Where to find the hub over [kind]; null turns the route off. */
-    fun setAddress(kind: String, host: String?, port: Int, token: String?) = change(kind) {
-        if (it.host == host && it.port == port && it.token == token) return
-        it.host = host
-        it.port = port
-        it.token = token
+    /** Where to find the hub over [kind]; null turns the route off. A new token alone does not drop a working path. */
+    fun setAddress(kind: String, host: String?, port: Int, token: String?) = lock.withLock {
+        val r = routes.first { it.kind == kind }
+        val moved = r.host != host || r.port != port
+        if (!moved && r.token == token) return
+        r.token = token
+        if (!moved && r.path != null) return
+        change(kind) {
+            it.host = host
+            it.port = port
+        }
     }
 
     fun setPin(pin: String) = change(Wire.WIFI) { it.pin = pin }
@@ -249,7 +254,7 @@ class CameraClient(
         try {
             listener.onHub(hub, r.kind, token)
             lock.withLock {
-                if (token != null && r.kind == Wire.WIFI) r.token = token
+                if (token != null) r.token = token
                 r.pin = null
                 caps?.let { path.outbox += Message(Wire.EVENT, it) }
                 state?.let { path.outbox += Message(Wire.EVENT, it) }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sightline</string>
+    <string name="tile">Sightline camera</string>
+    <string name="preview">Camera picture. Tap to focus.</string>
+    <string name="hub">Hub</string>
+    <string name="settings">Settings</string>
+    <color name="icon_background">#101418</color>
+</resources>
