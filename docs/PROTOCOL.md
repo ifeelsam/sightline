@@ -104,6 +104,10 @@ a token the camera stores.
   "resume_from": N}` where N is the next sequence number it needs. When a
   better path appears (USB plugged back in), the hub promotes it the same way
   and demotes the old primary with `{"cmd":"set_role","role":"standby"}`.
+- Paths are read independently, so the camera may see an older "primary" after
+  a newer one. It remembers the last role of each path; when the path it is using
+  is demoted or closes and another is still marked primary, it returns to that
+  one and replays from its `resume_from`.
 - On becoming primary the camera first resends the current codec configs
   (§4), then every buffered media message with `seq >= N`.
 - If `N` is older than the camera's buffer (or the session changed), the

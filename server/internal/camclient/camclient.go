@@ -62,6 +62,9 @@ type cpath struct {
 	id   string
 	conn net.Conn
 	w    *wire.Writer
+
+	primary bool   // the hub's last word on this path
+	resume  uint64 // resume_from that came with it
 }
 
 func New(cfg Config) *Client {
@@ -178,6 +181,7 @@ func (p *cpath) send(m wire.Media) error {
 // becomePrimary replays from resume (called with c.mu held).
 func (c *Client) becomePrimary(p *cpath, resume uint64) error {
 	c.primary = p
+	p.primary, p.resume = true, resume
 	c.Switches++
 	if c.streams != nil {
 		if err := p.w.Write(wire.TEvent, 0, c.streams); err != nil {
@@ -218,6 +222,25 @@ func (c *Client) becomePrimary(p *cpath, resume uint64) error {
 		}
 	}
 	return nil
+}
+
+// release stops using p (called with c.mu held). Paths are read independently,
+// so "Wi-Fi is primary" can arrive after the hub already chose USB. The hub will
+// not promote USB again, so go back to it here; the hub drops duplicate frames.
+func (c *Client) release(p *cpath) {
+	p.primary = false
+	if c.primary != p {
+		return
+	}
+	c.primary = nil
+	for q := range c.paths {
+		if q.primary {
+			if err := c.becomePrimary(q, q.resume); err != nil {
+				q.conn.Close()
+			}
+			return
+		}
+	}
 }
 
 // Run keeps every path connected until ctx ends.
@@ -294,9 +317,7 @@ func (c *Client) runPath(ctx context.Context, d Dialer) error {
 	defer func() {
 		c.mu.Lock()
 		delete(c.paths, p)
-		if c.primary == p {
-			c.primary = nil
-		}
+		c.release(p)
 		c.mu.Unlock()
 	}()
 	if err != nil {
@@ -353,8 +374,8 @@ func (c *Client) control(p *cpath, cmd wire.Control) {
 			if err := c.becomePrimary(p, uint64(r)); err != nil {
 				p.conn.Close()
 			}
-		} else if c.primary == p {
-			c.primary = nil
+		} else {
+			c.release(p)
 		}
 		c.mu.Unlock()
 		return
