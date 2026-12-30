@@ -55,6 +55,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg v4l2loopback-dkms "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg v4l2loopback-dkms "linux-headers-$(uname -r)"
       - run: sudo modprobe v4l2loopback video_nr=10 card_label=Sightline exclusive_caps=1 && sudo chmod 666 /dev/video10
       - run: ./server/scripts/e2e-webcam.sh
