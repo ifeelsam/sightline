@@ -155,7 +155,7 @@ func (m *Manager) run(c *hub.Camera, sub *hub.Sub, s *session) {
 					continue
 				}
 				finish()
-				tracks, err := tracksFor(info)
+				tracks, err := Tracks(info)
 				if err != nil {
 					m.log.Warn("cannot record yet", "camera", c.ID, "err", err)
 					continue
@@ -194,7 +194,8 @@ func (m *Manager) run(c *hub.Camera, sub *hub.Sub, s *session) {
 	}
 }
 
-func tracksFor(info hub.Info) ([]mp4.Track, error) {
+// Tracks describes a camera's streams for an MP4 file.
+func Tracks(info hub.Info) ([]mp4.Track, error) {
 	if info.Video == nil || info.VideoConfig == nil {
 		return nil, errors.New("no video yet")
 	}

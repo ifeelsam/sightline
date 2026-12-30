@@ -41,6 +41,9 @@ check "camera online over USB with Wi-Fi standby" \
 timeout 20 ffmpeg -hide_banner -loglevel error -y -rtsp_transport tcp -i rtsp://127.0.0.1:28554/cam/$CAM -t 3 -c copy rtsp.mkv || true
 check "RTSP carries H.264 + AAC and decodes cleanly" \
   "[ \"\$(ffprobe -v error -show_entries stream=codec_name -of csv=p=0 rtsp.mkv | tr '\n' ' ')\" = 'h264 aac ' ] && [ -z \"\$(ffmpeg -v error -i rtsp.mkv -f null - 2>&1)\" ]"
+timeout 20 ffmpeg -hide_banner -loglevel error -y -i $API/hls/$CAM/index.m3u8 -t 4 -c copy hls.mkv || true
+check "HLS carries H.264 + AAC and decodes cleanly" \
+  "[ \"\$(ffprobe -v error -show_entries stream=codec_name -of csv=p=0 hls.mkv | tr '\n' ' ')\" = 'h264 aac ' ] && [ \$(ffprobe -v error -select_streams v -count_packets -show_entries stream=nb_read_packets -of csv=p=0 hls.mkv) -gt 100 ] && [ -z \"\$(ffmpeg -v error -i hls.mkv -f null - 2>&1)\" ]"
 check "controls need the PIN" "curl -s -X POST -d '{\"cmd\":\"set\",\"zoom\":2}' $API/api/cameras/$CAM/control | grep -q PIN"
 curl -s -c jar -X POST -d '{"pin":"4321"}' $API/api/login >/dev/null
 check "controls reach the phone" "curl -s -b jar -X POST -d '{\"cmd\":\"set\",\"zoom\":2.5}' $API/api/cameras/$CAM/control | grep -q '\"ok\":true'"

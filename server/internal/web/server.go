@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/ifeelsam/sightline/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/hls"
 	"github.com/ifeelsam/sightline/server/internal/hub"
 	"github.com/ifeelsam/sightline/server/internal/ingest"
 	"github.com/ifeelsam/sightline/server/internal/mp4"
@@ -91,6 +92,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /", s.noCache(ui))
 	mux.HandleFunc("GET /view/{id}", s.serveIndex)
 	mux.HandleFunc("GET /ws/stream/{id}", s.stream)
+	mux.Handle("GET /hls/{id}/{file}", &hls.Server{Hub: s.hub, Idle: 30 * time.Second})
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/cameras", s.cameras)
 	mux.HandleFunc("POST /api/login", s.login)
