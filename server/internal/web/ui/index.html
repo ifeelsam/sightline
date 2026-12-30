@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Phonecam</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%23e5484d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="bar">
+  <strong class="brand">Phonecam</strong>
+  <select id="camSel" aria-label="Camera"></select>
+  <span id="pill" class="pill off">offline</span>
+  <span id="stats" class="muted"></span>
+  <span class="grow"></span>
+  <button id="lockBtn" class="ghost">Unlock controls</button>
+</header>
+
+<main id="main">
+  <section id="stage">
+    <canvas id="video" aria-label="Camera video"></canvas>
+    <div id="overlay">Connecting…</div>
+    <div id="focusRing" hidden></div>
+    <nav id="tools">
+      <div class="seg" role="group" aria-label="Playback mode">
+        <button data-mode="live" class="on" title="Lowest latency">Live</button>
+        <button data-mode="delay" title="Buffered, smoothest">Delay</button>
+        <select id="delaySel" aria-label="Delay">
+          <option value="1000">1 s</option><option value="2000" selected>2 s</option>
+          <option value="3000">3 s</option><option value="5000">5 s</option>
+        </select>
+      </div>
+      <button id="muteBtn" title="Sound">🔇</button>
+      <button id="snapBtn" title="Snapshot">📷</button>
+      <div class="seg rec">
+        <select id="recWhere" aria-label="Record where">
+          <option value="phone">On phone (best quality)</option>
+          <option value="hub">On homelab</option>
+          <option value="both">Both</option>
+        </select>
+        <button id="recBtn" class="rec-btn">● Rec</button>
+        <span id="recTime" class="muted"></span>
+      </div>
+      <span class="grow"></span>
+      <button id="fsBtn" title="Fullscreen">⛶</button>
+    </nav>
+  </section>
+
+  <aside id="panel">
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="camTab">Camera</button>
+      <button data-tab="filesTab">Recordings</button>
+      <button data-tab="useTab">Use it</button>
+    </div>
+
+    <div id="camTab" class="tab">
+      <p id="lockedNote" class="note">Controls are locked. Unlock with the PIN to change the camera.</p>
+      <div id="controls"></div>
+    </div>
+
+    <div id="filesTab" class="tab" hidden>
+      <div class="row"><button id="refreshFiles" class="ghost">Refresh</button></div>
+      <ul id="files"></ul>
+    </div>
+
+    <div id="useTab" class="tab" hidden>
+      <h3>OBS</h3>
+      <p class="note">Browser source (lowest latency, audio via OBS):</p>
+      <code class="copy" id="obsLive"></code>
+      <p class="note">Browser source, smooth delayed playback:</p>
+      <code class="copy" id="obsDelay"></code>
+      <p class="note">Media source / VLC (RTSP):</p>
+      <code class="copy" id="rtspUrl"></code>
+      <h3>Video calls</h3>
+      <p class="note">Add the browser source in OBS, then press <b>Start Virtual Camera</b>. Zoom, Meet, Teams and Discord will list it as “OBS Virtual Camera” on Windows, macOS and Linux.</p>
+      <h3>Phone app</h3>
+      <p class="note" id="pairNote"></p>
+    </div>
+  </aside>
+</main>
+
+<dialog id="pinDlg">
+  <form method="dialog" id="pinForm">
+    <h3>Unlock controls</h3>
+    <input id="pinInput" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN">
+    <p id="pinErr" class="err"></p>
+    <menu><button value="cancel" class="ghost">Cancel</button><button id="pinOk" value="ok">Unlock</button></menu>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
