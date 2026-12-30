@@ -1,0 +1,19 @@
+# build outputs
+/server/phonecam
+/server/phonecam.bin
+/server/fakecam
+/server/fakephone
+*.apk
+*.aab
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+# secrets and local state
+*.jks
+*.keystore
+.env
+data/
+# test media
+*.mkv
+*.es
