@@ -1,0 +1,15 @@
+[Unit]
+Description=Phonecam hub: phone cameras for OBS, calls, browsers and recording
+Documentation=https://github.com/ifeelsam/phonecam
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/phonecam run
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
