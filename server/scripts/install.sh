@@ -25,7 +25,11 @@ if command -v systemctl >/dev/null 2>&1; then
   install -d "$unitdir"
   install -m 0644 "$root/packaging/systemd/sightline.service" "$unitdir/"
   systemctl --user daemon-reload
+  systemctl --user try-restart sightline # an update only counts once the new version runs
   echo "Start it:            systemctl --user enable --now sightline"
   echo "Run while logged out: sudo loginctl enable-linger $USER"
 fi
-echo "Then open http://localhost:7702 . The PIN is shown by: sightline pin"
+# An existing settings file is kept, so its port may not be the default one.
+port="$(sed -n 's/^ *http: *"\{0,1\}[^"#]*:\([0-9][0-9]*\).*/\1/p' "$confdir/config.yaml" | head -n 1)"
+echo "Then open http://localhost:${port:-7702} on this computer. The PIN is shown by: sightline pin"
+echo "Page does not open?  journalctl --user -u sightline -n 20"
