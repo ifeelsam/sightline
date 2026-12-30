@@ -58,7 +58,6 @@ class Library(context: Context) {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, folder(photo))
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             },
-            null,
         ) ?: throw IOException("the gallery refused a new file")
         try {
             resolver.openFileDescriptor(uri, "rw")!!.use(write)
