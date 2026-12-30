@@ -42,8 +42,8 @@ Watching is open to everyone on the network; changing anything needs the PIN. Do
 | OBS, Browser source | `http://<homelab>:7702/view/<camera>?clean=1&mode=live`, or `mode=delay&delay=2000` for the smoothest picture |
 | OBS, Media source | `rtsp://<homelab>:8554/cam/<camera>` |
 | VLC | *Media → Open Network Stream* (macOS: *File → Open Network*), `rtsp://<homelab>:8554/cam/<camera>`. No picture? Turn on *RTP over RTSP (TCP)* in the preferences. |
-| TVs, old browsers, other players (HLS) | `http://<hub>:7702/hls/<camera>/index.m3u8` |
-| All cameras side by side | `http://<hub>:7702/?grid=1&clean=1` |
+| TVs, old browsers, other players (HLS) | `http://<homelab>:7702/hls/<camera>/index.m3u8` |
+| All cameras side by side | `http://<homelab>:7702/?grid=1&clean=1` |
 
 ## Docs
 - `docs/GUIDE.md`: how to use it

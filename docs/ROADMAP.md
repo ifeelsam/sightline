@@ -76,7 +76,7 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 - [x] Linux virtual webcam helper: `sightline webcam --device /dev/video10` (spawns ffmpeg to v4l2loopback; documented)
 - [x] Windows/macOS: document OBS Virtual Camera (a helper of our own is not worth it, see DECISIONS)
 - [x] Multi-camera grid view in the UI
-- [ ] Optional motion-triggered recording (cheap: keyframe-size/bitrate heuristic on the hub, no decoding)
+- [ ] Optional motion-triggered recording. Tried from frame sizes on the hub: does not work at constant bitrate (see DECISIONS). The phone would have to detect it, which adds to the protocol: ask Sam
 
 ## Phase 6: iOS app (target `v0.7.0`)
 - [ ] Swift, AVFoundation capture, VideoToolbox H.264/HEVC, AAC; port `camclient`
