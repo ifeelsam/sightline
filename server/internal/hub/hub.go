@@ -24,6 +24,7 @@ type Frame struct {
 	Key    bool
 	PTS    int64  // µs, camera clock
 	Data   []byte // never modified after publish
+	Gen    int    // Info.Gen this frame belongs to; set by Publish
 	// Event, when set, is a JSON notification (state change, resync) and the
 	// other fields are unused.
 	Event []byte
@@ -180,14 +181,29 @@ func (c *Camera) Control(cmd wire.Control) (json.RawMessage, error) {
 	return ctrl.Control(cmd, 8*time.Second)
 }
 
-// SetStreams updates the stream description (from a "streams" event).
+// sameDecoder reports whether a decoder set up for a also plays b.
+func sameDecoder(a, b wire.Streams) bool {
+	if (a.Video == nil) != (b.Video == nil) || (a.Audio == nil) != (b.Audio == nil) {
+		return false
+	}
+	if a.Video != nil && (a.Video.Codec != b.Video.Codec || a.Video.Width != b.Video.Width || a.Video.Height != b.Video.Height) {
+		return false
+	}
+	return a.Audio == nil || a.Audio.Codec == b.Audio.Codec && a.Audio.SampleRate == b.Audio.SampleRate && a.Audio.Channels == b.Audio.Channels
+}
+
+// SetStreams updates the stream description (from a "streams" event). Cameras
+// repeat it on every path switch, which must not restart viewers or recordings.
 func (c *Camera) SetStreams(s wire.Streams) {
 	c.mu.Lock()
+	same := sameDecoder(wire.Streams{Video: c.info.Video, Audio: c.info.Audio}, s)
 	c.info.Video, c.info.Audio = s.Video, s.Audio
 	if s.Audio == nil {
 		c.info.AudioConfig = nil
 	}
-	c.info.Gen++
+	if !same {
+		c.info.Gen++
+	}
 	c.mu.Unlock()
 	c.notify(map[string]any{"type": "streams"})
 }
@@ -244,7 +260,9 @@ func (c *Camera) Publish(f *Frame) {
 				}
 			}
 		}
-	} else {
+	}
+	f.Gen = c.info.Gen
+	if !f.Config {
 		c.lastFrame = now
 		c.stats.frames++
 		c.stats.bytes += uint64(len(f.Data))

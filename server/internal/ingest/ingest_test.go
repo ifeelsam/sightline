@@ -103,6 +103,7 @@ func TestFailoverLosesNoFrames(t *testing.T) {
 		}
 	}()
 
+	gen := -1
 	next := int64(0)
 	deadline := time.After(20 * time.Second)
 	for next < frames {
@@ -114,10 +115,16 @@ func TestFailoverLosesNoFrames(t *testing.T) {
 			if f.PTS != next*10_000 {
 				t.Fatalf("frame %d missing or out of order (got pts %d)", next, f.PTS)
 			}
+			if gen < 0 {
+				gen = c.Info().Gen
+			}
 			next++
 		case <-deadline:
 			t.Fatalf("only %d of %d frames arrived", next, frames)
 		}
+	}
+	if g := c.Info().Gen; g != gen {
+		t.Fatalf("switching paths restarted viewers and recordings (gen %d -> %d)", gen, g)
 	}
 	if cam.Switches < 3 {
 		t.Fatalf("expected usb -> wifi -> usb switches, got %d", cam.Switches)
