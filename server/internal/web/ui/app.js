@@ -6,7 +6,7 @@ const clean = q.get('clean') === '1';
 if (clean) document.body.classList.add('clean');
 
 let info = {}, cams = [], cam = null, player = null, authed = false;
-let camState = null, camCaps = null, recStatus = null;
+let camState = null, camCaps = null, recStatus = null, online = false, soundHint = !clean;
 
 function toast(msg, ms = 2500) {
   const t = $('#toast');
@@ -14,6 +14,13 @@ function toast(msg, ms = 2500) {
   t.hidden = false;
   clearTimeout(toast.t);
   toast.t = setTimeout(() => (t.hidden = true), ms);
+}
+
+function overlay(text, click = false) {
+  const o = $('#overlay');
+  o.textContent = text;
+  o.hidden = !text;
+  o.classList.toggle('click', click);
 }
 
 async function api(path, opts = {}) {
@@ -28,9 +35,6 @@ const control = (cmd) => api(`/api/cameras/${cam}/control`, { method: 'POST', bo
 
 // ---------- startup ----------
 async function boot() {
-  if (!Player.supported()) {
-    $('#overlay').textContent = 'This browser cannot decode video here (needs WebCodecs: Chrome, Edge, Safari 16.4+, Firefox 130+). Use the RTSP link in VLC instead.';
-  }
   info = await api('/api/info').catch(() => ({}));
   authed = info.authed;
   document.title = info.name ? `Sightline · ${info.name}` : 'Sightline';
@@ -52,7 +56,7 @@ async function loadCams() {
   const me = cams.find((c) => c.id === cam);
   if (me) {
     if (!camState && me.state) camState = me.state;
-    if (!camCaps && me.caps) camCaps = me.caps;
+    if (me.caps) camCaps = me.caps;
     recStatus = me.hub_recording;
     renderPill(me.online, me.path);
   }
@@ -64,38 +68,48 @@ function select(id) {
   camState = camCaps = null;
   const c = cams.find((x) => x.id === id);
   if (c) { camState = c.state || null; camCaps = c.caps || null; }
+  const muted = player ? player.muted : !(clean && q.get('sound') !== '0');
   player?.close();
+  overlay('Connecting…');
   const mode = q.get('mode') || localStorage.getItem('mode') || 'live';
   const delay = +(q.get('delay') || localStorage.getItem('delay') || 2000);
-  player = new Player($('#video'), { mode, delayMs: delay, muted: !(clean && q.get('sound') !== '0'), on: onPlayer });
+  player = new Player($('#video'), { mode, delayMs: delay, muted, on: onPlayer });
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  player.connect(`${proto}://${location.host}/ws/stream/${encodeURIComponent(id)}`);
+  if (Player.supported()) player.connect(`${proto}://${location.host}/ws/stream/${encodeURIComponent(id)}`);
+  else overlay(noVideoReason());
   setModeButtons(mode, delay);
   renderControls();
   renderUse();
   loadFiles();
 }
 
+function noVideoReason() {
+  // Browsers only offer WebCodecs on https:// pages and on localhost.
+  return window.isSecureContext
+    ? 'This browser cannot play the video. Use a recent Chrome, Edge, Safari or Firefox, or open the RTSP link in VLC.'
+    : 'Browsers block this video player on plain http:// pages. Open the RTSP link (see “Use it”) in VLC or OBS instead.';
+}
+
 function onPlayer(type, m) {
-  const ov = $('#overlay');
   switch (type) {
     case 'status':
-      if (m === 'reconnecting') { ov.hidden = false; ov.textContent = 'Reconnecting…'; }
+      if (m === 'reconnecting') overlay('Reconnecting…');
       break;
     case 'camera':
       camState = m.camera.state || camState;
       camCaps = m.camera.caps || camCaps;
       renderPill(m.camera.online, m.camera.path);
-      if (!m.camera.online) { ov.hidden = false; ov.textContent = 'Camera is offline. Waiting for it to connect…'; }
+      if (!m.camera.online) overlay('Camera is offline. Waiting for it to connect…');
       renderControls();
       break;
     case 'playing':
-      ov.hidden = true;
-      if (player.muted && !clean && camStreamsAudio()) { ov.hidden = false; ov.textContent = 'Click for sound'; ov.classList.add('click'); }
+      if (!online) break; // the last picture of an offline camera
+      if (soundHint && player.muted && camStreamsAudio()) { soundHint = false; overlay('Click for sound', true); }
+      else overlay('');
       break;
     case 'online':
       renderPill(m.online, m.path);
-      if (!m.online) { ov.hidden = false; ov.classList.remove('click'); ov.textContent = 'Camera went offline. Waiting…'; }
+      if (!m.online) overlay('Camera went offline. Waiting…');
       break;
     case 'state':
       camState = m.state;
@@ -118,7 +132,8 @@ function onPlayer(type, m) {
 
 function camStreamsAudio() { return !!player?.info?.audio; }
 
-function renderPill(online, path) {
+function renderPill(on, path) {
+  online = on;
   const p = $('#pill');
   p.className = 'pill ' + (!online ? 'off' : path === 'wifi' ? 'wifi' : 'usb');
   p.textContent = !online ? 'offline' : ({ 'usb-aoa': 'USB', 'usb-adb': 'USB (adb)', usbmux: 'USB', wifi: 'Wi-Fi', scrcpy: 'USB (no app)' }[path] || path || 'online');
@@ -145,8 +160,8 @@ function bindUI() {
   $('#snapBtn').onclick = snapshot;
   $('#recBtn').onclick = toggleRecord;
   $('#lockBtn').onclick = () => (authed ? logout() : $('#pinDlg').showModal());
+  $('#pinCancel').onclick = () => $('#pinDlg').close();
   $('#pinForm').onsubmit = async (e) => {
-    if (e.submitter?.value !== 'ok') return;
     e.preventDefault();
     try {
       await api('/api/login', { method: 'POST', body: JSON.stringify({ pin: $('#pinInput').value }) });
@@ -167,13 +182,14 @@ function bindUI() {
   $('#refreshFiles').onclick = loadFiles;
   document.querySelectorAll('code.copy').forEach((c) => (c.onclick = () => navigator.clipboard?.writeText(c.textContent).then(() => toast('Copied'))));
   $('#video').onclick = tapToFocus;
+  // Browsers start audio only after a click; OBS needs none.
+  if (clean) document.onpointerdown = () => { if (!player.muted) player.setMuted(false); };
 }
 
 function setMuted(m) {
   player.setMuted(m);
   $('#muteBtn').textContent = m ? '🔇' : '🔊';
-  const ov = $('#overlay');
-  if (ov.classList.contains('click')) { ov.classList.remove('click'); ov.hidden = true; }
+  if ($('#overlay').classList.contains('click')) overlay('');
 }
 
 function setModeButtons(mode, delay) {
@@ -203,6 +219,7 @@ function activeCam() {
 
 function renderControls() {
   const box = $('#controls');
+  if (box.querySelector('input:active')) return; // do not pull a slider out of the user's hand
   box.innerHTML = '';
   if (!camCaps || !camState) {
     box.innerHTML = '<p class="note">Waiting for the camera to report its settings…</p>';
