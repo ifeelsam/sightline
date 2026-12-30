@@ -6,6 +6,7 @@ const clean = q.get('clean') === '1';
 if (clean) document.body.classList.add('clean');
 
 let info = {}, cams = [], cam = null, player = null, authed = false;
+let tiles = null; // camera id -> its player and label, while all cameras are shown
 let camState = null, camCaps = null, recStatus = null, online = false, soundHint = !clean;
 
 function toast(msg, ms = 2500) {
@@ -30,6 +31,8 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(body.error || r.statusText);
   return body;
 }
+const streamURL = (id) => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/stream/${encodeURIComponent(id)}`;
+const usesHLS = () => !$('#hls').hidden;
 const control = (cmd) => api(`/api/cameras/${cam}/control`, { method: 'POST', body: JSON.stringify(cmd) })
   .catch((e) => toast(e.message));
 
@@ -42,6 +45,7 @@ async function boot() {
   await loadCams();
   const fromPath = location.pathname.startsWith('/view/') ? decodeURIComponent(location.pathname.slice(6)) : null;
   select(fromPath || q.get('cam') || cams.find((c) => c.online)?.id || cams[0]?.id || 'default');
+  if (q.get('grid') === '1') showGrid(true);
   setInterval(loadCams, 5000);
   renderLock();
   bindUI();
@@ -54,9 +58,11 @@ async function loadCams() {
   sel.innerHTML = '';
   for (const c of cams) sel.add(new Option(`${c.name || c.id}${c.online ? '' : ' (offline)'}`, c.id));
   if (cur) sel.value = cur;
+  $('#gridBtn').hidden = !tiles && gridCams().length < 2;
+  if (tiles) renderGrid();
   const me = cams.find((c) => c.id === cam);
   if (me) {
-    if (!camState && me.state) camState = me.state;
+    if ((!camState || usesHLS()) && me.state) camState = me.state;
     if (me.caps) camCaps = me.caps;
     recStatus = me.hub_recording;
     renderPill(me.online, me.path);
@@ -75,13 +81,64 @@ function select(id) {
   const mode = q.get('mode') || localStorage.getItem('mode') || 'live';
   const delay = +(q.get('delay') || localStorage.getItem('delay') || 2000);
   player = new Player($('#video'), { mode, delayMs: delay, muted, on: onPlayer });
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  if (Player.supported()) player.connect(`${proto}://${location.host}/ws/stream/${encodeURIComponent(id)}`);
+  // Browsers too old for our player (before iOS 16.4) can still play HLS, a few seconds behind.
+  const v = $('#hls');
+  const hls = !info.standalone && v.canPlayType('application/vnd.apple.mpegurl') && (q.get('player') === 'hls' || !Player.supported());
+  v.hidden = !hls;
+  $('#video').hidden = !!hls;
+  $('#muteBtn').hidden = $('[data-mode]').parentElement.hidden = !!hls; // the video has its own buttons
+  if (hls) playHLS(v, id);
+  else if (Player.supported()) player.connect(streamURL(id));
   else overlay('This browser cannot play the video. Use a recent Chrome, Edge, Safari or Firefox, or open the RTSP link in VLC.');
   setModeButtons(mode, delay);
   renderControls();
   renderUse();
   loadFiles();
+}
+
+function playHLS(v, id) {
+  const load = () => { v.src = `/hls/${encodeURIComponent(id)}/index.m3u8`; v.play().catch(() => {}); };
+  v.onplaying = () => overlay('');
+  v.onerror = () => { overlay('Waiting for the camera…'); setTimeout(() => cam === id && usesHLS() && load(), 3000); };
+  load();
+}
+
+// ---------- all cameras ----------
+function showGrid(on) {
+  if (on === !!tiles) return;
+  $('#grid').hidden = !on;
+  $('#main').hidden = $('#camSel').hidden = $('#pill').hidden = $('#stats').hidden = on;
+  $('#gridBtn').textContent = on ? 'One camera' : 'All cameras';
+  if (on) {
+    player?.close();
+    tiles = new Map();
+    renderGrid();
+  } else {
+    for (const t of tiles.values()) t.player.close();
+    tiles = null;
+    $('#grid').innerHTML = '';
+    select(cam);
+  }
+}
+
+// App-free mode is always listed; it only counts while a phone uses it.
+const gridCams = () => cams.filter((c) => c.online || c.platform !== 'scrcpy');
+
+function renderGrid() {
+  for (const [id, t] of tiles) if (!gridCams().some((c) => c.id === id)) { t.player.close(); t.el.remove(); tiles.delete(id); }
+  for (const c of gridCams()) {
+    let t = tiles.get(c.id);
+    if (!t) {
+      const el = document.createElement('button'), canvas = document.createElement('canvas'), label = document.createElement('span');
+      el.append(canvas, label);
+      el.onclick = () => { cam = c.id; showGrid(false); };
+      $('#grid').append(el);
+      t = { el, label, player: new Player(canvas, { muted: true }) };
+      if (Player.supported()) t.player.connect(streamURL(c.id));
+      tiles.set(c.id, t);
+    }
+    t.label.textContent = `${c.name || c.id}${c.online ? '' : ' (offline)'}`;
+  }
 }
 
 function onPlayer(type, m) {
@@ -136,6 +193,7 @@ function renderPill(on, path) {
 // ---------- UI bindings ----------
 function bindUI() {
   $('#camSel').onchange = (e) => select(e.target.value);
+  $('#gridBtn').onclick = () => showGrid(!tiles);
   for (const b of document.querySelectorAll('[data-mode]')) {
     b.onclick = () => {
       const delay = +$('#delaySel').value;
@@ -389,6 +447,7 @@ async function toggleRecord() {
 }
 
 async function snapshot() {
+  if (usesHLS()) player._paint($('#hls'), $('#hls').videoWidth, $('#hls').videoHeight);
   const blob = await player.snapshot();
   if (blob) {
     const a = document.createElement('a');
@@ -478,6 +537,8 @@ function renderUse() {
   $('#obsLive').textContent = `${base}&mode=live`;
   $('#obsDelay').textContent = `${base}&mode=delay&delay=2000`;
   $('#rtspUrl').textContent = info.rtsp_port ? `rtsp://${location.hostname}:${info.rtsp_port}/cam/${cam}` : 'RTSP is turned off';
+  $('#hlsBox').hidden = !!info.standalone;
+  $('#hlsUrl').textContent = `${location.origin}/hls/${encodeURIComponent(cam)}/index.m3u8`;
   $('#pairNote').textContent = info.standalone ? 'This page comes straight from the phone, without a homelab.' : info.pin_required
     ? `In the Sightline app, add this homelab (${location.hostname}) and enter the same PIN you use here. Over USB no PIN is needed.`
     : `In the Sightline app, add this homelab (${location.hostname}).`;

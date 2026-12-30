@@ -12,15 +12,19 @@
 <header id="bar">
   <strong class="brand">Sightline</strong>
   <select id="camSel" aria-label="Camera"></select>
+  <button id="gridBtn" class="ghost" hidden>All cameras</button>
   <span id="pill" class="pill off">offline</span>
   <span id="stats" class="muted"></span>
   <span class="grow"></span>
   <button id="lockBtn" class="ghost">Unlock controls</button>
 </header>
 
+<section id="grid" aria-label="All cameras" hidden></section>
+
 <main id="main">
   <section id="stage">
     <canvas id="video" aria-label="Camera video"></canvas>
+    <video id="hls" aria-label="Camera video" playsinline muted autoplay controls hidden></video>
     <div id="overlay">Connecting…</div>
     <div id="focusRing" hidden></div>
     <nav id="tools">
@@ -78,6 +82,10 @@
       <code class="copy" id="obsDelay"></code>
       <p class="note">Media source / VLC (RTSP):</p>
       <code class="copy" id="rtspUrl"></code>
+      <div id="hlsBox">
+        <p class="note">TVs, old browsers and other players (HLS, a few seconds behind):</p>
+        <code class="copy" id="hlsUrl"></code>
+      </div>
       <h3>Video calls</h3>
       <p class="note">Add the browser source in OBS, then press <b>Start Virtual Camera</b>. Zoom, Meet, Teams and Discord will list it as “OBS Virtual Camera” on Windows, macOS and Linux.</p>
       <h3>Phone app</h3>
