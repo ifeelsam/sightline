@@ -24,11 +24,15 @@ server:
   pin: "4321"
   data_dir: $WORK/data
 CFG
-./sightline run -config cfg.yaml >hub.log 2>&1 & PIDS+=($!)
-sleep 1
-./fakecam -video v.h264 -audio a.aac -usb 127.0.0.1:27701 -wifi 127.0.0.1:27701 -pin 4321 >cam.log 2>&1 & PIDS+=($!)
-sleep 3
 API=http://127.0.0.1:28080
+# wait_for TEXT: until the camera list contains it (a busy machine starts slowly).
+wait_for() { for _ in $(seq 100); do curl -s $API/api/cameras | grep -q "$1" && return; sleep 0.2; done; echo "FAIL hub or camera did not start"; cat hub.log cam.log; exit 1; }
+./sightline run -config cfg.yaml >hub.log 2>&1 & PIDS+=($!)
+wait_for '\['
+./fakecam -video v.h264 -audio a.aac -usb 127.0.0.1:27701 -wifi 127.0.0.1:27701 -pin 4321 >cam.log 2>&1 & PIDS+=($!)
+wait_for '"kind":"usb-adb"'
+wait_for '"kind":"wifi"'
+sleep 1
 pass=true
 check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; pass=false; fi; }
 CAM=$(curl -s $API/api/cameras | python3 -c "import json,sys; print(json.load(sys.stdin)[0]['id'])")
