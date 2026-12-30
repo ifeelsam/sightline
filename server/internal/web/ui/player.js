@@ -1,6 +1,10 @@
 // Sightline player: WebSocket + WebCodecs. No dependencies.
 // mode "live": draw frames as soon as they decode (lowest latency).
 // mode "delay": buffer `delayMs`, then play on the phone's timestamps (smooth).
+// The delay buffer holds encoded frames; only the next DECODE_AHEAD_MS are decoded,
+// because decoded frames are huge and hardware decoders stall when many are held.
+const DECODE_AHEAD_MS = 200;
+
 export class Player {
   constructor(canvas, opts = {}) {
     this.canvas = canvas;
@@ -8,8 +12,10 @@ export class Player {
     this.mode = opts.mode || 'live';
     this.delayMs = opts.delayMs ?? 2000;
     this.on = opts.on || (() => {});
-    this.muted = opts.muted ?? true;
-    this.queue = [];
+    this.pending = []; // delay mode: encoded frames waiting for their time
+    this.queue = []; // delay mode: decoded frames waiting to be drawn
+    this.sources = new Set(); // scheduled audio
+    this.setMuted(opts.muted ?? true);
     this.closed = false;
     this.retry = 500;
     this.stats = { decoded: 0, dropped: 0, latencyMs: 0 };
@@ -27,13 +33,13 @@ export class Player {
   setMode(mode, delayMs) {
     this.mode = mode;
     if (delayMs != null) this.delayMs = delayMs;
-    this.base = null;
-    this.audioBase = null;
+    if (this.pending.length) this.waitKey = true;
     this._flushQueue();
   }
 
   setMuted(m) {
     this.muted = m;
+    this._stopAudio();
     if (!m && !this.ac) this.ac = new AudioContext({ latencyHint: 'interactive' });
     if (this.ac) (m ? this.ac.suspend() : this.ac.resume());
   }
@@ -42,6 +48,7 @@ export class Player {
     this.closed = true;
     this.ws?.close();
     this._resetDecoders();
+    this.ac?.close();
   }
 
   _open() {
@@ -65,7 +72,8 @@ export class Player {
 
   _text(m) {
     if (m.type === 'init') this._init(m);
-    else if (m.type === 'resync') { this.waitKey = true; this.base = null; }
+    else if (m.type === 'resync') { this.waitKey = true; this._flushQueue(); }
+    else if (m.type === 'online') this.drawn = false; // report 'playing' again when it is back
     this.on(m.type, m);
   }
 
@@ -74,12 +82,21 @@ export class Player {
     try { this.adec?.state !== 'closed' && this.adec?.close(); } catch {}
     this.vdec = this.adec = null;
     this._flushQueue();
-    this.base = this.audioBase = null;
+    this.drawn = false;
   }
 
   _flushQueue() {
     for (const f of this.queue) f.close();
     this.queue = [];
+    this.pending = [];
+    this.base = null;
+    this._stopAudio();
+  }
+
+  _stopAudio() {
+    for (const s of this.sources) s.stop();
+    this.sources.clear();
+    this.audioBase = null;
   }
 
   _init(m) {
@@ -111,47 +128,67 @@ export class Player {
     const pts = Number(dv.getBigInt64(2));
     const data = new Uint8Array(buf, 10);
     if (track === 0) {
-      if (!this.vdec || this.vdec.state !== 'configured') return;
-      if (this.waitKey && !key) return;
-      this.waitKey = false;
-      // Live mode: if decoding falls behind, skip to the next keyframe.
-      if (this.mode === 'live' && this.vdec.decodeQueueSize > 4 && !key) { this.stats.dropped++; this.waitKey = true; return; }
-      this.lastArrival = performance.now();
-      this.vdec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: pts, data }));
+      if (this.mode === 'live') {
+        this.lastArrival = performance.now();
+        this._decode({ key, pts, data });
+      } else {
+        this._buffer({ key, pts, data });
+      }
     } else if (this.adec && this.adec.state === 'configured' && !this.muted) {
       this.adec.decode(new EncodedAudioChunk({ type: 'key', timestamp: pts, data }));
     }
   }
 
+  _decode({ key, pts, data }) {
+    if (this.vdec?.state !== 'configured') return;
+    if (this.waitKey && !key) return;
+    this.waitKey = false;
+    // Live mode: if decoding falls behind, skip to the next keyframe.
+    if (this.mode === 'live' && this.vdec.decodeQueueSize > 4 && !key) { this.stats.dropped++; this.waitKey = true; return; }
+    this.vdec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: pts, data }));
+  }
+
+  _buffer(chunk) {
+    // Arrived after its time (a stall longer than the delay): buffer up again.
+    if (this.base && this._target(chunk.pts) < performance.now()) this._rebase(chunk.pts);
+    this.pending.push(chunk);
+    // Too much buffered (a burst after a stall): jump to the newest keyframe.
+    if (chunk.pts - this.pending[0].pts > (this.delayMs + 1500) * 1000) {
+      const i = this.pending.findLastIndex((c) => c.key);
+      if (i > 0) { this.pending.splice(0, i); this._rebase(chunk.pts); }
+    }
+    this._feed();
+  }
+
+  _feed() {
+    const until = performance.now() + DECODE_AHEAD_MS;
+    while (this.pending.length && this._target(this.pending[0].pts) <= until) this._decode(this.pending.shift());
+  }
+
+  // Restarts the delay clock so that `pts` plays one full delay from now.
+  _rebase(pts) {
+    this._stopAudio();
+    this.base = { pts, t: performance.now() + this.delayMs };
+  }
+
   // Maps a phone timestamp (µs) to performance.now() (ms).
   _target(pts) {
-    if (!this.base) {
-      const lead = this.mode === 'delay' ? this.delayMs : 30;
-      this.base = { pts, t: performance.now() + lead };
-    }
+    if (!this.base) this.base = { pts, t: performance.now() + this.delayMs };
     return this.base.t + (pts - this.base.pts) / 1000;
   }
 
   _frame(f) {
     this.stats.decoded++;
-    if (this.mode === 'live') {
-      this._target(f.timestamp);
-      this._draw(f);
-      return;
-    }
-    this._target(f.timestamp);
+    if (this.mode === 'live') { this._draw(f); return; }
     this.queue.push(f);
-    // Too much buffered (e.g. after a stall): re-anchor instead of lagging.
-    if (this.queue.length > 1 && (this.queue[this.queue.length - 1].timestamp - this.queue[0].timestamp) / 1000 > this.delayMs + 1500) {
-      this.base = null;
-      while (this.queue.length > 1) this.queue.shift().close();
-      this._target(this.queue[0].timestamp);
-    }
+    // Background tabs do not draw: keep only the newest frame that is due.
+    while (this.queue.length > 1 && this._target(this.queue[1].timestamp) <= performance.now()) this.queue.shift().close();
   }
 
   _raf() {
     if (this.closed) return;
-    if (this.mode === 'delay' && this.queue.length) {
+    if (this.mode === 'delay') {
+      this._feed(); // keep playing the buffer while the network is stalled
       const now = performance.now();
       let show = null;
       while (this.queue.length && this._target(this.queue[0].timestamp) <= now) {
@@ -178,7 +215,8 @@ export class Player {
 
   _audio(a) {
     const ac = this.ac;
-    if (!ac || this.muted) { a.close(); return; }
+    // A context the browser has not allowed to start yet would pile up audio.
+    if (this.muted || ac?.state !== 'running') { a.close(); return; }
     const n = a.numberOfFrames, ch = a.numberOfChannels;
     const buf = ac.createBuffer(ch, n, a.sampleRate);
     for (let i = 0; i < ch; i++) {
@@ -200,6 +238,8 @@ export class Player {
     const src = ac.createBufferSource();
     src.buffer = buf;
     src.connect(ac.destination);
+    src.onended = () => this.sources.delete(src);
+    this.sources.add(src);
     src.start(at);
   }
 
