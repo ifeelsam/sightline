@@ -35,7 +35,13 @@ Tools for testing without a phone:
 - `server/scripts/fake-adb`: fake `adb` for testing USB/Wi-Fi selection in app-free mode.
 - `server/internal/camclient`: the reference camera implementation; **port its logic to Kotlin/Swift** (resume buffer, roles, replay).
 
-Android builds happen in GitHub Actions (see ROADMAP phase 2). Whenever you can run Gradle locally, do so before pushing.
+Android (JDK 21, Android SDK, Go), when `android/` or the protocol changed:
+```bash
+cd android
+./gradlew testDebugUnitTest lintDebug assembleRelease
+./scripts/interop.sh   # the app's protocol client against the real hub
+```
+GitHub Actions builds the signed APK (`.github/workflows/android.yml`). `android/README.md` explains the signing key and emulator testing.
 
 ## Not yet verified on real hardware
-Nothing has run on a real phone yet. The web UI has been checked in Chromium with the fake phone only; OBS, Safari and Firefox are untested.
+Nothing has run on a real phone yet; the Android app has only run in emulators (Android 14 and 17). The web UI has been checked in Chromium only; OBS, Safari and Firefox are untested.

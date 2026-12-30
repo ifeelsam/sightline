@@ -24,4 +24,8 @@ What the owner (Sam) asked for, and choices already made. Newest at the bottom o
 - **App-free mode** (the original phonecam-relay: scrcpy server over ADB) stays as a fallback camera ("usb"). It **pauses automatically while an app camera is online**, so the two never fight over the camera.
 - **Server is stdlib-only Go**. The proxy in the original build environment blocked Go module downloads, and it also keeps the binary lean.
 - **APK builds in GitHub Actions** (private repo `ifeelsam/sightline`), with a fixed signing key so updates install over each other.
+- **Camera frames go through the GPU** on the phone (camera → texture → encoder and preview). Raw video has no rotation tag, so this is what keeps the picture upright, and the preview can come and go without restarting the camera. The front camera is sent unmirrored.
+- **Muting the microphone sends silence** and releases the mic, so streams and recordings keep their audio track.
+- **Pairing tokens on the phone** are encrypted with an Android Keystore key directly (AndroidX's encrypted preferences are deprecated). The app has no backup: pairing belongs to one phone.
+- **The Quick Settings tile opens the app to start the camera**, because Android only lets a visible app take it. Stopping needs no app.
 - **No co-author trailers in commits** (owner's request).

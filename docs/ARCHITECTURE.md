@@ -36,6 +36,9 @@
 
 `cmd/sightline` wires them together and keeps `adb reverse tcp:7701` alive for every USB phone, so the app reaches the hub over the cable with no setup.
 
+## Android app
+See the table in `android/README.md`. `Engine` owns the camera, the encoders and the protocol client, inside a foreground service.
+
 ## Ports (defaults)
 - `8080` web UI, API, browser streams
 - `8554` RTSP
@@ -50,11 +53,12 @@
 | slow viewer | its queue overflows → it skips to the next keyframe; others unaffected |
 | recorder | lossless queue (4096 frames); new file on codec change; fragmented file survives crashes |
 | hub restart | phone reconnects every 500 ms; pairing tokens persist in `data_dir/pairings.json` |
+| another app takes the phone's camera | sound continues; the app retries every second until it gets the camera back |
 | app not running | app-free mode (scrcpy) takes over if USB debugging is on |
 
 ## Memory budget (targets)
 - Hub: ~24 MiB worst-case GOP cache per camera, 256-frame queue per viewer (references, not copies), recorder index ~24 B/frame. Target RSS < 60 MB with one 1080p30 camera and a few viewers.
-- Phone: 8 MiB resume buffer, encoder output buffers reused, no Java object per frame beyond the ByteBuffer copy needed for the buffer.
+- Phone: 8 MiB resume buffer, encoder output buffers reused, one copy per frame, which the buffer owns. About 82 MB in total at 1080p30 (emulator).
 
 ## Browser playback
 `/ws/stream/<id>` sends `init` (WebCodecs codec strings), then `[track u8][flags u8][pts i64 µs][data]` frames; keyframes carry SPS/PPS in-band. `player.js` decodes with WebCodecs. Live mode draws on decode and skips to keyframes when it falls behind. Delay mode anchors phone timestamps to the wall clock plus the delay, and schedules audio on the same clock.
