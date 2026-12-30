@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/pin"
 	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
@@ -48,6 +49,7 @@ type Server struct {
 	mu   sync.Mutex
 	devs map[string]*device
 	pair *pairings
+	pin  *pin.Guard
 }
 
 func New(cfg Config, h *hub.Hub, log *slog.Logger) (*Server, error) {
@@ -55,7 +57,7 @@ func New(cfg Config, h *hub.Hub, log *slog.Logger) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{cfg: cfg, hub: h, log: log, devs: map[string]*device{}, pair: p}, nil
+	return &Server{cfg: cfg, hub: h, log: log, devs: map[string]*device{}, pair: p, pin: &pin.Guard{PIN: cfg.PIN}}, nil
 }
 
 // Serve accepts camera connections until ln is closed.
@@ -105,7 +107,13 @@ func (s *Server) Handle(conn net.Conn, forcedPath string) {
 	if !trusted {
 		switch {
 		case hello.Token != "" && s.pair.valid(hello.DeviceID, hello.Token):
-		case s.cfg.PIN != "" && subtle.ConstantTimeCompare([]byte(hello.PIN), []byte(s.cfg.PIN)) == 1:
+		case s.cfg.PIN != "" && hello.PIN != "":
+			host, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
+			if err := s.pin.Check(host, hello.PIN); err != nil {
+				w.WriteJSON(wire.TBye, map[string]string{"reason": "pairing required: " + err.Error()})
+				s.log.Warn("pairing refused", "name", hello.Name, "from", conn.RemoteAddr(), "err", err)
+				return
+			}
 			newToken = s.pair.issue(hello.DeviceID, hello.Name)
 		default:
 			w.WriteJSON(wire.TBye, map[string]string{"reason": "pairing required: enter the hub PIN in the app"})

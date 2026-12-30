@@ -150,6 +150,21 @@ func TestWiFiNeedsPairing(t *testing.T) {
 	if err != nil || msg.Type != wire.TBye {
 		t.Fatalf("expected BYE, got %v %v", msg.Type, err)
 	}
+	try := func(pin string) byte {
+		conn, _ := net.Dial("tcp", ln.Addr().String())
+		defer conn.Close()
+		wire.NewWriter(conn).WriteJSON(wire.THello, wire.Hello{Proto: 1, DeviceID: "x", PathID: "p", Path: wire.PathWiFi, PIN: pin})
+		msg, _ := wire.NewReader(conn).Read()
+		return msg.Type
+	}
+	for range 5 {
+		if try("0000") != wire.TBye {
+			t.Fatal("accepted a wrong PIN")
+		}
+	}
+	if try("4321") != wire.TBye {
+		t.Fatal("PIN guessing is not limited")
+	}
 }
 
 func waitFor(t *testing.T, ok func() bool) {

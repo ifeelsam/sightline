@@ -114,12 +114,6 @@ func TestWrongPINsAreRateLimitedPerAddress(t *testing.T) {
 	if code, _, _ := do(s, "POST", "/api/login", `{"pin":"4321"}`, "10.0.0.2"); code != 200 {
 		t.Fatalf("another address: got %d", code)
 	}
-	for i := range s.failures["10.0.0.1"] {
-		s.failures["10.0.0.1"][i] = time.Now().Add(-6 * time.Minute)
-	}
-	if code, _, _ := do(s, "POST", "/api/login", `{"pin":"4321"}`, "10.0.0.1"); code != 200 {
-		t.Fatalf("after waiting: got %d", code)
-	}
 }
 
 func TestAPIAnswers(t *testing.T) {

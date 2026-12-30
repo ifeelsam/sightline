@@ -98,7 +98,9 @@ BYE while restarting, the camera simply keeps reconnecting.
 **Trust.** USB paths (AOA, and adb/usbmux connections arriving from the local
 machine) are trusted: physical access is the pairing. A Wi-Fi connection must
 carry a valid `token`, or the hub's pairing `pin`, after which the hub returns
-a token the camera stores.
+a token the camera stores. When the hub refuses for lack of either, its BYE
+reason starts with `pairing required`; the camera then asks the person for the
+PIN instead of retrying. Wrong PINs are limited per address.
 
 ## 3. Paths, roles and resume
 
@@ -156,9 +158,10 @@ All events have `"type"`. Defined types:
   "fps":30,"bitrate":20000000},"audio":{"codec":"aac","sample_rate":48000,
   "channels":1,"bitrate":128000} | null}`
 - `state`: the full current camera state; sent on connect and after any
-  change. See `CameraState` in the hub source (`internal/wire/state.go`) for
-  the field list: active camera, size, fps, codec, bitrate, zoom, torch, focus,
-  exposure, white balance, stabilization, mic, recording, battery, temperature.
+  change: `camera_id`, `size`, `fps`, `codec`, `bitrate`, `zoom`, `torch`,
+  `focus` (`mode`, `distance`), `exposure` (`ev`, `lock`), `awb_lock`,
+  `stabilization`, `mic`, `recording` (`state`, `since`), `battery` (%),
+  `charging`, `temperature` (°C). `server/tools/fakecam` sends an example.
 - `caps`: what the phone can do: cameras (id, facing, sizes, fps ranges, zoom
   range, torch, manual focus, EV range, stabilization modes), codecs, max
   bitrate.

@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"embed"
 	"encoding/base64"
 	"encoding/binary"
@@ -22,13 +21,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/ifeelsam/sightline/server/internal/h26x"
 	"github.com/ifeelsam/sightline/server/internal/hub"
 	"github.com/ifeelsam/sightline/server/internal/ingest"
 	"github.com/ifeelsam/sightline/server/internal/mp4"
+	"github.com/ifeelsam/sightline/server/internal/pin"
 	"github.com/ifeelsam/sightline/server/internal/record"
 	"github.com/ifeelsam/sightline/server/internal/wire"
 )
@@ -67,13 +66,11 @@ type Server struct {
 	log    *slog.Logger
 	secret []byte
 	extra  Extra
-
-	mu       sync.Mutex
-	failures map[string][]time.Time
+	pin    *pin.Guard
 }
 
 func New(cfg Config, h *hub.Hub, rec *record.Manager, extra Extra, log *slog.Logger) *Server {
-	return &Server{cfg: cfg, hub: h, rec: rec, log: log, extra: extra, secret: loadSecret(cfg.SecretDir), failures: map[string][]time.Time{}}
+	return &Server{cfg: cfg, hub: h, rec: rec, log: log, extra: extra, secret: loadSecret(cfg.SecretDir), pin: &pin.Guard{PIN: cfg.PIN}}
 }
 
 func loadSecret(dir string) []byte {
@@ -190,30 +187,16 @@ func clientIP(r *http.Request) string {
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
-	s.mu.Lock()
-	recent := s.failures[ip][:0]
-	for _, t := range s.failures[ip] {
-		if time.Since(t) < 5*time.Minute {
-			recent = append(recent, t)
-		}
-	}
-	s.failures[ip] = recent
-	blocked := len(recent) >= 5
-	s.mu.Unlock()
-	if blocked {
-		errJSON(w, http.StatusTooManyRequests, errors.New("too many wrong PINs; wait a few minutes"))
-		return
-	}
 	var body struct {
 		PIN string `json:"pin"`
 	}
 	json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&body)
-	if s.cfg.PIN != "" && subtle.ConstantTimeCompare([]byte(body.PIN), []byte(s.cfg.PIN)) != 1 {
-		s.mu.Lock()
-		s.failures[ip] = append(s.failures[ip], time.Now())
-		s.mu.Unlock()
-		errJSON(w, http.StatusUnauthorized, errors.New("wrong PIN"))
+	if err := s.pin.Check(clientIP(r), body.PIN); err != nil {
+		code := http.StatusUnauthorized
+		if err == pin.ErrBlocked {
+			code = http.StatusTooManyRequests
+		}
+		errJSON(w, code, err)
 		return
 	}
 	exp := time.Now().Add(30 * 24 * time.Hour).Unix()
