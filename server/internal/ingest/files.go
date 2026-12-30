@@ -51,8 +51,13 @@ func (d *device) fileOffer(p *path, payload []byte) {
 	if o.Kind == "snapshot" {
 		dir = filepath.Join(dir, "snapshots")
 	}
+	// Never answer "skip" on an error: the phone may then delete its only copy.
+	refuse := func(err error) {
+		d.srv.log.Error("cannot store a file from the phone", "camera", d.cam.ID, "file", o.Name, "err", err)
+		p.w.WriteJSON(wire.TFileAck, wire.FileAck{FileID: o.FileID, Error: "the hub cannot save it: " + err.Error()})
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		p.w.WriteJSON(wire.TFileAccept, wire.FileAccept{FileID: o.FileID, Skip: true})
+		refuse(err)
 		return
 	}
 	final := filepath.Join(dir, safeName(o.Name))
@@ -64,7 +69,7 @@ func (d *device) fileOffer(p *path, payload []byte) {
 	part := final + ".part"
 	f, err := os.OpenFile(part, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
-		p.w.WriteJSON(wire.TFileAccept, wire.FileAccept{FileID: o.FileID, Skip: true})
+		refuse(err)
 		return
 	}
 	st, _ := f.Stat()
@@ -120,7 +125,14 @@ func (d *device) fileDone(p *path, payload []byte) {
 	if in == nil {
 		return
 	}
-	ack := wire.FileAck{FileID: v.FileID}
+	// Checking a long recording takes many seconds; the live stream arrives on
+	// this same connection and must not wait for it.
+	go d.fileCheck(p, in)
+}
+
+// fileCheck verifies a complete upload, puts it in place and tells the phone.
+func (d *device) fileCheck(p *path, in *incoming) {
+	ack := wire.FileAck{FileID: in.offer.FileID}
 	defer func() { p.w.WriteJSON(wire.TFileAck, ack) }()
 	if in.written != in.offer.Size {
 		in.f.Close()

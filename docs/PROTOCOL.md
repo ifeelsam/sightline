@@ -197,5 +197,8 @@ All events have `"type"`. Defined types:
    answers `FILE_ACK {"file_id": 7, "ok": true}`. The camera may then delete
    its copy (setting `keep_after_upload`).
 
+A hub that cannot store the file answers the offer with
+`FILE_ACK {"file_id": 7, "ok": false, "error": "..."}`, never with `skip`.
+
 A path switch interrupts a transfer; the camera simply offers it again and the
 hub's `offset` resumes it.
