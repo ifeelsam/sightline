@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# A stand-in for `adb` used by scripts/failover.sh. It pretends one phone
+# (hardware serial R58TEST) is attached over USB and/or Wi-Fi, as listed in
+# $FAKE_ADB_STATE/devices. Port forwards point at fakephone instances whose
+# ports are in $FAKE_ADB_STATE/port_usb and port_wifi.
+set -u
+S=${FAKE_ADB_STATE:?}
+echo "$*" >> "$S/calls"
+
+serial=""
+if [ "${1:-}" = "-s" ]; then serial=$2; shift 2; fi
+
+case "${1:-}" in
+  version) echo "Android Debug Bridge version 1.0.41 (fake)"; exit 0 ;;
+  devices) echo "List of devices attached"; cat "$S/devices"; exit 0 ;;
+  mdns) echo "List of discovered mdns services"; exit 0 ;;
+  connect) echo "failed to connect to $2"; exit 0 ;;
+  push) touch "$S/pushed"; echo "$2: 1 file pushed"; exit 0 ;;
+  forward)
+    if [ "$2" = "--remove" ]; then exit 0; fi
+    case "$serial" in
+      *:*|*_adb-tls-connect*) cat "$S/port_wifi" ;;
+      *) cat "$S/port_usb" ;;
+    esac
+    exit 0 ;;
+  shell)
+    shift
+    cmd="$*"
+    # A serial that is no longer listed behaves like an unplugged phone.
+    if ! grep -q "^$serial " "$S/devices"; then echo "error: device '$serial' not found" >&2; exit 1; fi
+    case "$cmd" in
+      "getprop ro.serialno") echo R58TEST ;;
+      "getprop ro.boot.serialno") echo R58TEST ;;
+      "getprop ro.build.version.sdk") echo 34 ;;
+      sha256sum*) [ -f "$S/pushed" ] && echo "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536  /data/local/tmp/phonecam-server.jar" ;;
+      CLASSPATH=*list_cameras=true*)
+        echo "[server] INFO: Device: [Fake] Phone (Android 14)"
+        echo "[server] INFO: List of cameras:"
+        echo "    --camera-id=0    (back, 4032x3024, fps=[15, 24, 30, 60])"
+        echo "    --camera-id=1    (front, 3264x2448, fps=[15, 24, 30])" ;;
+      CLASSPATH=*)
+        echo "$serial $cmd" >> "$S/server_cmds"
+        echo "[server] INFO: Device: [Fake] Phone (Android 14)"
+        exec sleep 3600 ;;
+    esac
+    exit 0 ;;
+esac
+echo "fake adb: unsupported: $*" >&2
+exit 1
