@@ -48,7 +48,7 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 - [x] Emulator check (Android 14 and 17) against the real hub
   - 2026-12-30: recording on the hub while USB was cut 3 times: no video or audio frame missing. Also recovered from a hub restart, a killed app and another app taking the camera. The browser suite passes (WebCodecs and MSE). App memory is steady at about 82 MB.
   - Emulators cannot check: H.265, 60 fps, 4K, real autofocus, light and stabilization, the front camera when the phone is turned, mDNS over a real network, heat.
-- [ ] Signing key: Sam creates it and adds the four `ANDROID_*` secrets (steps in `android/README.md`)
+- [x] Signing key: Sam creates it and adds the four `ANDROID_*` secrets (steps in `android/README.md`)
 - [ ] Test against the real hub with Sam's phone (ask him to run it; collect `adb logcat` if it fails)
 
 **Acceptance**: the APK installs; the phone streams to the hub over USB with Wi-Fi standby; pulling the cable keeps the stream going (the hub log shows the switch); controls work from the web UI.
