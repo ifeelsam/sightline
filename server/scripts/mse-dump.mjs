@@ -1,5 +1,5 @@
 // Saves 2 seconds of a stream as the MP4 the web UI's MSE fallback would play:
-//   node mse-dump.mjs ws://hub:8080/ws/stream/default out   -> out-video.mp4, out-audio.mp4
+//   node mse-dump.mjs ws://hub:7702/ws/stream/default out   -> out-video.mp4, out-audio.mp4
 import { writeFileSync } from 'node:fs';
 import { muxers } from '../internal/web/ui/mse.js';
 

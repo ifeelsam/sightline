@@ -15,7 +15,7 @@ cd server
 systemctl --user enable --now sightline
 sightline pin                         # PIN for changing settings and pairing phones over Wi-Fi
 ```
-Open `http://<homelab>:8080`. Then either:
+Open `http://<homelab>:7702`. Then either:
 - **install the app** ([android/README.md](android/README.md)), which finds the hub by itself, or
 - plug a phone in with USB debugging on: app-free mode streams it right away, with fewer controls.
 
@@ -24,10 +24,12 @@ Open `http://<homelab>:8080`. Then either:
 ### Ports
 | Port | For |
 |---|---|
-| 8080 TCP | web page, OBS browser source |
+| 7702 TCP | web page, OBS browser source |
 | 8554 TCP | RTSP (OBS media source, VLC) |
 | 7701 TCP | the phone app |
 | 5353 UDP | mDNS, so phones find the hub |
+
+Port taken by something else? Change it under `server:` in `~/.config/sightline/config.yaml` and restart the hub.
 
 Watching is open to everyone on the network; changing anything needs the PIN. Do not expose these ports to the internet.
 
@@ -36,8 +38,8 @@ Watching is open to everyone on the network; changing anything needs the PIN. Do
 
 | Use | Where |
 |---|---|
-| Browser | `http://<homelab>:8080` |
-| OBS, Browser source (easiest) | `http://<homelab>:8080/view/<camera>?clean=1&mode=live`, or `mode=delay&delay=2000` for the smoothest picture. Set the source to the video's size and tick *Control audio via OBS* for sound. |
+| Browser | `http://<homelab>:7702` |
+| OBS, Browser source (easiest) | `http://<homelab>:7702/view/<camera>?clean=1&mode=live`, or `mode=delay&delay=2000` for the smoothest picture. Set the source to the video's size and tick *Control audio via OBS* for sound. |
 | OBS, Media source | untick *Local file*, input `rtsp://<homelab>:8554/cam/<camera>` |
 | VLC | *Media → Open Network Stream* (macOS: *File → Open Network*), `rtsp://<homelab>:8554/cam/<camera>`. No picture? Turn on *RTP over RTSP (TCP)* in the preferences. |
 

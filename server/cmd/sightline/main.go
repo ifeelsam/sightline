@@ -182,7 +182,7 @@ func cmdRun(args []string) error {
 	}
 	appLn, err := net.Listen("tcp", cfg.Server.App)
 	if err != nil {
-		return fmt.Errorf("phone-app port: %w", err)
+		return portError("phone app", "server.app", cfg.Server.App, err)
 	}
 	go in.Serve(appLn)
 
@@ -212,7 +212,7 @@ func cmdRun(args []string) error {
 	if cfg.Server.RTSP != "" {
 		ln, err := net.Listen("tcp", cfg.Server.RTSP)
 		if err != nil {
-			return fmt.Errorf("RTSP port: %w", err)
+			return portError("RTSP", "server.rtsp", cfg.Server.RTSP, err)
 		}
 		rtspPort = ln.Addr().(*net.TCPAddr).Port
 		go (&rtsp.Server{Hub: h, Log: log}).Serve(ln)
@@ -226,7 +226,7 @@ func cmdRun(args []string) error {
 		func(id string) map[string]any { return map[string]any{"paths": in.Paths(id)} }, log)
 	httpLn, err := net.Listen("tcp", cfg.Server.HTTP)
 	if err != nil {
-		return fmt.Errorf("web port: %w", err)
+		return portError("web page", "server.http", cfg.Server.HTTP, err)
 	}
 	srv := &http.Server{Handler: ws.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(httpLn)
@@ -571,6 +571,14 @@ func cmdCameras(args []string) error {
 	list, err := relay.ListCameras(ctx, client, serial, true)
 	fmt.Println(list)
 	return err
+}
+
+// portError explains a port that cannot be opened, and which setting moves it.
+func portError(what, setting, addr string, err error) error {
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return fmt.Errorf("%s port %s is used by another program; change %s in the settings file", what, addr, setting)
+	}
+	return fmt.Errorf("%s port: %w", what, err)
 }
 
 func cmdInit(args []string) error {

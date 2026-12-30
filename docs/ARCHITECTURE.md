@@ -40,7 +40,7 @@
 See the table in `android/README.md`. `Engine` owns the camera, the encoders and the protocol client, inside a foreground service.
 
 ## Ports (defaults)
-- `8080` web UI, API, browser streams
+- `7702` web UI, API, browser streams
 - `8554` RTSP
 - `7701` phone app (Wi-Fi, and USB via `adb reverse`)
 
