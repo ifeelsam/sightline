@@ -34,6 +34,7 @@ jobs:
           until [ -S "$XDG_RUNTIME_DIR/bus" ]; do sleep 1; done
           cp server/scripts/install.sh "$RUNNER_TEMP" && cd "$RUNNER_TEMP"
           export PATH=/usr/bin:/bin
+          sudo rm -f /usr/bin/go
           if command -v go; then exit 1; fi
           sh < install.sh
           curl -f http://localhost:7702/api/info
