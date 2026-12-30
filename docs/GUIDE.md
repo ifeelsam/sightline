@@ -54,7 +54,21 @@ Set up OBS as above, press **Start Virtual Camera**, then pick **OBS Virtual Cam
 - **macOS** (13 or newer): the first time, allow the OBS camera extension in System Settings, then restart the call app.
 - **Linux**: install `v4l2loopback` first (Debian/Ubuntu: `sudo apt install v4l2loopback-dkms`; Fedora: from RPM Fusion).
 
-## 5. Control the camera and record
+### Without OBS (Linux)
+```bash
+sightline webcam
+```
+The first time it tells you which commands create the virtual webcam. After that, pick **Sightline** as the camera in the call. It keeps a picture when the phone disconnects, so the call does not lose the camera. It needs `ffmpeg`.
+
+- Is the hub another computer? `sightline webcam -url rtsp://HUB-ADDRESS:8554/cam/default`
+- More than one phone? `sightline webcam -camera ID`, with the id from the web page's **Use it** tab.
+- Another size? `sightline webcam -size 1920x1080`
+
+## 5. Several phones, TVs and old browsers
+- **Several phones**: press **All cameras** on the web page to see them side by side, and click one to open it. `http://HUB-ADDRESS:7702/?grid=1&clean=1` shows only the pictures, for a wall screen.
+- **TVs, old browsers and other players**: use the HLS address in the **Use it** tab. It runs a few seconds behind.
+
+## 6. Control the camera and record
 Press **Unlock controls** on the web page and enter the PIN. Then you can change the lens, resolution, zoom, focus and light, take photos, and record:
 
 - **On phone**: best quality. It keeps recording when the connection drops, and copies the file to the hub afterwards.

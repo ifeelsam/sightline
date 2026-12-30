@@ -72,10 +72,10 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 **Acceptance**: with USB debugging **off**, plugging the phone in starts streaming over USB; immich-relay (debugging on) keeps working when it is on.
 
 ## Phase 5: Viewing and call extras (target `v0.6.0`)
-- [ ] HLS (fMP4 segments via `internal/mp4`) at `/hls/<id>/index.m3u8` for old browsers and players
-- [ ] Linux virtual webcam helper: `sightline webcam --device /dev/video10` (spawns ffmpeg to v4l2loopback; documented)
-- [ ] Windows/macOS: document OBS Virtual Camera; evaluate a small native helper later
-- [ ] Multi-camera grid view in the UI
+- [x] HLS (fMP4 segments via `internal/mp4`) at `/hls/<id>/index.m3u8` for old browsers and players
+- [x] Linux virtual webcam helper: `sightline webcam --device /dev/video10` (spawns ffmpeg to v4l2loopback; documented)
+- [x] Windows/macOS: document OBS Virtual Camera (a helper of our own is not worth it, see DECISIONS)
+- [x] Multi-camera grid view in the UI
 - [ ] Optional motion-triggered recording (cheap: keyframe-size/bitrate heuristic on the hub, no decoding)
 
 ## Phase 6: iOS app (target `v0.7.0`)

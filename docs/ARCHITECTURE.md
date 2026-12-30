@@ -27,7 +27,8 @@
 | `relay` | app-free mode: ADB device selection (USB/Wi-Fi failover, mDNS), scrcpy session, controls |
 | `adb`, `scrcpy` | adb CLI wrapper; embedded scrcpy-server v5.0.1 and its stream demuxer |
 | `h26x`, `aac` | bitstream helpers: Annex-B, parameter sets, codec strings, avcC/hvcC, ADTS |
-| `mp4` | fragmented MP4 writer + faststart rewrite (recordings; reusable for HLS later) |
+| `mp4` | fragmented MP4 writer + faststart rewrite (recordings and HLS) |
+| `hls` | HLS playlist and segments for old browsers and TVs, packaged only while somebody watches |
 | `record` | recording manager, recordings folder, quota, crash recovery |
 | `rtsp` | RTSP **server** (read-only) and RTSP **publisher** (forward) |
 | `web` | HTTP API, PIN auth (HMAC cookies, rate limit), WebSocket media, embedded UI |
