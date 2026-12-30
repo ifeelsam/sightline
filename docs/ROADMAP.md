@@ -25,8 +25,9 @@ Work top to bottom. Tick `[x]` as tasks land (in the same commit as the work). E
 - [x] Hub identity: stable `hub_id` in data_dir; include it in WELCOME so a phone can tell hubs apart
 - [x] `/api/pairings` list/revoke (PIN-protected) and a "Paired phones" section in the UI
 - [x] Graceful shutdown: send BYE to cameras; stop recordings (done) and flush
-- [ ] Memory check: run 1080p30 + 3 WebSocket viewers + recording for 10 min with `fakecam`; record RSS in this file; fix anything above 60 MB
-- [ ] README: hub quick start, ports, OBS/VLC/call instructions per OS
+- [x] Memory check: run 1080p30 + 3 WebSocket viewers + recording for 10 min with `fakecam`; record RSS in this file; fix anything above 60 MB
+  - 2026-12-30, 1080p30 at 20 Mbit/s with sound: RSS peaked at **33.9 MB**, no frames dropped, all three viewers got every frame (macOS, arm64).
+- [x] README: hub quick start, ports, OBS/VLC/call instructions per OS
 - [x] CI workflow `server.yml`: gofmt, vet, test, `e2e-hub.sh` (ubuntu + ffmpeg)
 
 **Acceptance**: CI green; UI verified in Chromium; 10-minute soak passes with the RSS noted.
