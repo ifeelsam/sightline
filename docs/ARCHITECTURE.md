@@ -1,7 +1,7 @@
 # Architecture
 
 ```text
- PHONE (Android app, later iOS)                     HUB (homelab: one Go binary, `phonecam run`)
+ PHONE (Android app, later iOS)                     HUB (homelab: one Go binary, `sightline run`)
  ┌──────────────────────────────┐                  ┌────────────────────────────────────────────────┐
  │ Camera2 ─► MediaCodec H.264/5│  USB (adb rev.)  │ ingest   ── multipath sessions, dedupe by seq,  │
  │ Mic ─► AAC                   │══════════════════│            promotion, pairing, file uploads     │
@@ -33,7 +33,7 @@
 | `web` | HTTP API, PIN auth (HMAC cookies, rate limit), WebSocket media, embedded UI |
 | `config` | small YAML-subset config with validation |
 
-`cmd/phonecam` wires them together and keeps `adb reverse tcp:7701` alive for every USB phone, so the app reaches the hub over the cable with no setup.
+`cmd/sightline` wires them together and keeps `adb reverse tcp:7701` alive for every USB phone, so the app reaches the hub over the cable with no setup.
 
 ## Ports (defaults)
 - `8080` web UI, API, browser streams

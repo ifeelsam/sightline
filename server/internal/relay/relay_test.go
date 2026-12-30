@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ifeelsam/phonecam/server/internal/adb"
-	"github.com/ifeelsam/phonecam/server/internal/config"
+	"github.com/ifeelsam/sightline/server/internal/adb"
+	"github.com/ifeelsam/sightline/server/internal/config"
 )
 
 func TestPick(t *testing.T) {

@@ -1,4 +1,4 @@
-// Package wire implements the Phonecam Wire Protocol (docs/PROTOCOL.md).
+// Package wire implements the Sightline Wire Protocol (docs/PROTOCOL.md).
 package wire
 
 import (

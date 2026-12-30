@@ -1,4 +1,4 @@
-# CLAUDE.md: working on Phonecam
+# CLAUDE.md: working on Sightline
 
 Read these first, in order:
 1. `docs/DECISIONS.md`: what the owner (Sam) asked for and the choices already made. Do not reopen them without asking him.
@@ -10,7 +10,7 @@ Read these first, in order:
 ## Priorities (in this order)
 1. **Uninterruptible**: a stream must survive cable pulls, Wi-Fi drops, hub restarts and app restarts with as little gap as possible.
 2. **Lean on memory**: bounded buffers everywhere; never decode or re-encode video on the hub; no per-frame allocations you can avoid on the phone.
-3. **Easy to use**: zero-config where possible (USB just works, PIN only for Wi-Fi pairing and controls), plain-language errors, `phonecam doctor` explains problems.
+3. **Easy to use**: zero-config where possible (USB just works, PIN only for Wi-Fi pairing and controls), plain-language errors, `sightline doctor` explains problems.
 4. **iOS later**: keep anything platform-specific behind the protocol; the hub must not care which app is on the other end.
 
 ## Ground rules
@@ -29,8 +29,8 @@ go test ./...         # unit tests; MP4 tests need ffmpeg/ffprobe
 ./scripts/e2e-hub.sh  # whole hub against the fake phone app (needs ffmpeg, curl, python3)
 ```
 Tools for testing without a phone:
-- `server/tools/fakecam`: fake **Phonecam app** (protocol client, multipath, controls, audio).
-- `server/tools/fakephone`: fake **scrcpy server** for app-free mode (`phonecam run -debug-source`).
+- `server/tools/fakecam`: fake **Sightline app** (protocol client, multipath, controls, audio).
+- `server/tools/fakephone`: fake **scrcpy server** for app-free mode (`sightline run -debug-source`).
 - `server/scripts/fake-adb`: fake `adb` for testing USB/Wi-Fi selection in app-free mode.
 - `server/internal/camclient`: the reference camera implementation; **port its logic to Kotlin/Swift** (resume buffer, roles, replay).
 

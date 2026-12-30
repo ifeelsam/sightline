@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
 )
 
 // reassemble reverses packetize for H.264 so tests can check bit-exactness.
@@ -181,7 +181,7 @@ func fakeServer(t *testing.T) (addr string, got chan []byte, sdp chan string) {
 func TestPublisherAgainstFakeServer(t *testing.T) {
 	addr, got, sdp := fakeServer(t)
 	params := h26x.ParamSets{SPS: []byte{0x67, 0x64, 0x00, 0x28, 0xac}, PPS: []byte{0x68, 0xee, 0x3c, 0x80}}
-	p, err := Dial("rtsp://u:p@"+addr+"/phonecam", Track{Codec: "h264", Params: params}, 2*time.Second, "test")
+	p, err := Dial("rtsp://u:p@"+addr+"/sightline", Track{Codec: "h264", Params: params}, 2*time.Second, "test")
 	if err != nil {
 		t.Fatal(err)
 	}

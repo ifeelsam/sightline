@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/camclient"
-	"github.com/ifeelsam/phonecam/server/internal/hub"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/camclient"
+	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 // killable wraps dialing so the test can cut a path like a pulled cable.

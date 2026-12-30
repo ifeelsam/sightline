@@ -13,14 +13,14 @@ Work top to bottom. Tick `[x]` as tasks land (in the same commit as the work). E
 - [x] RTSP server with AAC (`internal/rtsp/server.go`)
 - [x] Web: API, PIN login, WebSocket media, UI with live/delay modes, controls, recordings, OBS links (`internal/web`)
 - [x] App-free mode (scrcpy over ADB) as a fallback camera that pauses while the app is online
-- [x] `phonecam` command (`run`, `init`, `doctor`, `pin`, `cameras`, `pair`), `adb reverse` keeper
+- [x] `sightline` command (`run`, `init`, `doctor`, `pin`, `cameras`, `pair`), `adb reverse` keeper
 - [x] Tests: unit tests, failover test (USB → Wi-Fi → USB, zero frames lost), `scripts/e2e-hub.sh`
 
 ## Phase 1: Hub hardening (target `v0.2.0`)
 - [ ] Open the UI in a real browser (Playwright + Chromium if installable, else ask Sam). Check that Live and Delay modes play, audio unmutes, controls render from caps, the recordings tab works, and the clean view suits OBS. Fix what's broken.
 - [ ] Unit tests for `web` (auth: cookie signing, rate limit, PIN-off mode; API errors; WebSocket init/keyframe-first) and `record` (quota, recovery of `.part.mp4`, new file on codec change)
 - [ ] App-free mode end-to-end script again (the old `e2e.sh`/`failover.sh` were removed in the restructure): `tools/fakephone` + `scripts/fake-adb` → hub → check the "usb" camera via RTSP; plus pause/resume when `fakecam` connects and disconnects
-- [ ] mDNS advertisement `_phonecam._tcp` (stdlib UDP multicast responder) so the app finds the hub with no typing; TXT: `name`, `app_port`, `http_port`, `id`
+- [ ] mDNS advertisement `_sightline._tcp` (stdlib UDP multicast responder) so the app finds the hub with no typing; TXT: `name`, `app_port`, `http_port`, `id`
 - [ ] Hub identity: stable `hub_id` in data_dir; include it in WELCOME so a phone can tell hubs apart
 - [ ] `/api/pairings` list/revoke (PIN-protected) and a "Paired phones" section in the UI
 - [ ] Graceful shutdown: send BYE to cameras; stop recordings (done) and flush
@@ -31,14 +31,14 @@ Work top to bottom. Tick `[x]` as tasks land (in the same commit as the work). E
 **Acceptance**: CI green; UI verified in Chromium; 10-minute soak passes with the RSS noted.
 
 ## Phase 2: Android app MVP (target `v0.3.0`)
-Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Package `dev.ifeelsam.phonecam`.
+Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Package `dev.ifeelsam.sightline`.
 - [ ] Gradle project in `android/` (version catalog, a single `app` module); copy `server/internal/web/ui/**` into `assets/ui` at build time (Gradle Copy task, nothing duplicated in git)
 - [ ] GitHub Actions `android.yml`: build release APK on every push, sign it with a keystore stored as repo secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; the README explains how Sam creates them once), and upload as an artifact; attach to GitHub Releases on tags
 - [ ] Capture: Camera2 session with an encoder input surface (and a preview surface when the app is visible); fixed AE target FPS range `[fps,fps]`; orientation handled with the encoder `rotation` hint
 - [ ] Encode: MediaCodec H.264 (H.265 if supported), CBR/VBR, keyframe interval, `request-sync-frame` for `keyframe`; send codec config as Annex-B
 - [ ] Audio: AudioRecord → MediaCodec AAC-LC 48 kHz mono 128 kbps; ASC from the codec's csd-0
 - [ ] Protocol client: port `camclient` (session id, global seq, 8 MiB resume buffer starting at a keyframe, roles, replay, ping 500 ms / dead 2 s); one sender thread per path with a bounded queue; file transfer
-- [ ] Paths: USB via `127.0.0.1:7701` (works when the hub has set up `adb reverse`), Wi-Fi via hub address (NSD discovery of `_phonecam._tcp` + manual entry); always keep both up
+- [ ] Paths: USB via `127.0.0.1:7701` (works when the hub has set up `adb reverse`), Wi-Fi via hub address (NSD discovery of `_sightline._tcp` + manual entry); always keep both up
 - [ ] Pairing: PIN entry when the hub refuses Wi-Fi; token stored in encrypted prefs
 - [ ] Controls: `set` (camera_id, size, fps, codec, bitrate, zoom, torch, focus incl. tap point, exposure EV/lock, AWB lock, stabilization, mic), `keyframe`; send `caps` and `state` (incl. battery, charging, temperature)
 - [ ] Foreground service (type camera|microphone) with persistent notification (stream state, path, stop button); wake lock; start on app launch and from a Quick Settings tile
@@ -60,13 +60,13 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 ## Phase 4: USB without debugging (AOA) (target `v0.5.0`)
 - [ ] Hub: pure-Go usbfs driver (ioctls on `/dev/bus/usb`): detect Android phones, switch them to accessory mode (AOA v2, `accessory+adb` PID 0x2D01 so ADB/immich-relay keep working), bulk-pipe a `net.Conn` into `ingest.Handle(conn, "usb-aoa")`; udev rule in `packaging/`
 - [ ] Android: `UsbAccessory` intent filter (launches the app on plug-in, which also satisfies foreground-start rules), read/write bulk streams as a path
-- [ ] Prefer AOA over adb-reverse when both exist; document the one-time "always open Phonecam" prompt
+- [ ] Prefer AOA over adb-reverse when both exist; document the one-time "always open Sightline" prompt
 
 **Acceptance**: with USB debugging **off**, plugging the phone in starts streaming over USB; immich-relay (debugging on) keeps working when it is on.
 
 ## Phase 5: Viewing and call extras (target `v0.6.0`)
 - [ ] HLS (fMP4 segments via `internal/mp4`) at `/hls/<id>/index.m3u8` for old browsers and players
-- [ ] Linux virtual webcam helper: `phonecam webcam --device /dev/video10` (spawns ffmpeg to v4l2loopback; documented)
+- [ ] Linux virtual webcam helper: `sightline webcam --device /dev/video10` (spawns ffmpeg to v4l2loopback; documented)
 - [ ] Windows/macOS: document OBS Virtual Camera; evaluate a small native helper later
 - [ ] Multi-camera grid view in the UI
 - [ ] Optional motion-triggered recording (cheap: keyframe-size/bitrate heuristic on the hub, no decoding)

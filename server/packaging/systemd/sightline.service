@@ -1,12 +1,12 @@
 [Unit]
-Description=Phonecam hub: phone cameras for OBS, calls, browsers and recording
-Documentation=https://github.com/ifeelsam/phonecam
+Description=Sightline hub: phone cameras for OBS, calls, browsers and recording
+Documentation=https://github.com/ifeelsam/sightline
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/phonecam run
+ExecStart=%h/.local/bin/sightline run
 Restart=always
 RestartSec=3
 NoNewPrivileges=true

@@ -1,4 +1,4 @@
-phonecam embeds the scrcpy server (server/internal/scrcpy/scrcpy-server-v5.0.1),
+sightline embeds the scrcpy server (server/internal/scrcpy/scrcpy-server-v5.0.1),
 an unmodified release artifact from https://github.com/Genymobile/scrcpy.
 
   Copyright (C) 2018 Genymobile

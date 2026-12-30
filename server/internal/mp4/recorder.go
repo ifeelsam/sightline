@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
 )
 
 // Recorder writes samples to a fragmented MP4 (path + ".part.mp4") and turns

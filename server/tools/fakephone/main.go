@@ -1,11 +1,11 @@
 // Command fakephone pretends to be the phone-side camera server, for testing
-// phonecam (app-free mode) without a phone. It reads an Annex-B H.264/H.265 file and
+// sightline (app-free mode) without a phone. It reads an Annex-B H.264/H.265 file and
 // serves it in scrcpy's wire format, paced in real time, to each client that
 // connects.
 //
 //	ffmpeg -f lavfi -i testsrc2=size=1920x1080:rate=30 -t 10 -c:v libx264 -g 30 -bf 0 clip.h264
 //	go run ./tools/fakephone -in clip.h264 -fps 30 -listen 127.0.0.1:27183
-//	phonecam run -debug-source 127.0.0.1:27183
+//	sightline run -debug-source 127.0.0.1:27183
 package main
 
 import (
@@ -15,8 +15,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
-	"github.com/ifeelsam/phonecam/server/internal/scrcpy"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/scrcpy"
 )
 
 type frame struct {

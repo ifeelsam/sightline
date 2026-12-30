@@ -14,14 +14,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/adb"
-	"github.com/ifeelsam/phonecam/server/internal/config"
-	"github.com/ifeelsam/phonecam/server/internal/hub"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/adb"
+	"github.com/ifeelsam/sightline/server/internal/config"
+	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 var errFailback = errors.New("USB is back; switching from Wi-Fi to USB")
-var errPaused = errors.New("the Phonecam app is connected; app-free mode paused")
+var errPaused = errors.New("the Sightline app is connected; app-free mode paused")
 var errRestart = errors.New("restarting with new camera settings")
 
 // Relay runs app-free mode: it streams a phone camera through ADB and the
@@ -33,7 +33,7 @@ type Relay struct {
 	cam *hub.Camera
 
 	// Pause, when it returns true, keeps app-free mode idle (used while the
-	// Phonecam app is streaming, so the two never fight over the camera).
+	// Sightline app is streaming, so the two never fight over the camera).
 	Pause func() bool
 	// DebugSource replaces the phone with a raw scrcpy-format TCP stream.
 	DebugSource string
@@ -241,7 +241,7 @@ func (r *Relay) Control(cmd wire.Control, _ time.Duration) (json.RawMessage, err
 		return json.RawMessage(`{"ok":true}`), nil
 	case "set":
 	default:
-		return nil, errors.New("app-free mode cannot do that; install the Phonecam app for full control")
+		return nil, errors.New("app-free mode cannot do that; install the Sightline app for full control")
 	}
 	r.mu.Lock()
 	next := r.cfg

@@ -3,7 +3,7 @@ package hub
 import (
 	"testing"
 
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 func vf(key bool, pts int64) *Frame {
@@ -72,7 +72,7 @@ func TestDefaultCameraPrefersOnline(t *testing.T) {
 	h.Camera("a", "A", "test")
 	b := h.Camera("b", "B", "test")
 	b.SetOnline(true, "wifi")
-	if h.Get("default") != b || h.Get("phonecam") != b || h.Get("nope") != nil {
+	if h.Get("default") != b || h.Get("sightline") != b || h.Get("nope") != nil {
 		t.Fatal("default selection")
 	}
 }

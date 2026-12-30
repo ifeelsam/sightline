@@ -1,4 +1,4 @@
-# Phonecam Wire Protocol (PWP) v1
+# Sightline Wire Protocol (SWP) v1
 
 The protocol between a **camera** (the phone app: Android today, iOS later) and
 a **hub** (the homelab server, or the phone's own built-in server in standalone
@@ -51,7 +51,7 @@ compatibility).
 
 ## 2. Connecting
 
-The camera dials the hub (Wi-Fi: hub address from mDNS `_phonecam._tcp`, a
+The camera dials the hub (Wi-Fi: hub address from mDNS `_sightline._tcp`, a
 QR code or manual entry; USB/ADB: `adb reverse tcp:7701 tcp:7701` then dial
 `127.0.0.1:7701`; AOA: the USB pipe is the connection). For iPhone over USB the
 hub dials the camera through usbmuxd; after that the roles are identical.

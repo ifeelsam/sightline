@@ -1,5 +1,5 @@
 // Package camclient is a reference implementation of the camera side of the
-// Phonecam Wire Protocol. It is what the Android and iOS apps implement, and
+// Sightline Wire Protocol. It is what the Android and iOS apps implement, and
 // it drives the fake camera used in tests.
 package camclient
 
@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 // Dialer opens one path to the hub.

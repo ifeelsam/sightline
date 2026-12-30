@@ -1,4 +1,4 @@
-# Phonecam
+# Sightline
 
 Use your phone as a camera for **OBS, video calls, recording (YouTube/X) and the browser**, over **USB and Wi-Fi at the same time**, so pulling the cable doesn't drop the stream.
 
@@ -11,9 +11,9 @@ Use your phone as a camera for **OBS, video calls, recording (YouTube/X) and the
 ## Hub quick start
 ```bash
 cd server
-./scripts/install.sh                 # builds, installs ~/.local/bin/phonecam + systemd user service
-systemctl --user enable --now phonecam
-phonecam pin                         # PIN for changing settings and pairing phones over Wi-Fi
+./scripts/install.sh                 # builds, installs ~/.local/bin/sightline + systemd user service
+systemctl --user enable --now sightline
+sightline pin                         # PIN for changing settings and pairing phones over Wi-Fi
 ```
 Open `http://<homelab>:8080`. Plug a phone in with USB debugging on, and app-free mode streams it right away.
 

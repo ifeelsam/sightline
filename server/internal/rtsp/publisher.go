@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
 )
 
 // Track describes the published video.
@@ -373,7 +373,7 @@ func buildSDP(t Track) (string, error) {
 	}
 	return "v=0\r\n" +
 		"o=- 0 0 IN IP4 127.0.0.1\r\n" +
-		"s=phonecam\r\n" +
+		"s=sightline\r\n" +
 		"c=IN IP4 0.0.0.0\r\n" +
 		"t=0 0\r\n" +
 		"m=video 0 RTP/AVP 96\r\n" +

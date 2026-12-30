@@ -9,7 +9,7 @@ PIDS=()
 cleanup() { for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; }
 trap cleanup EXIT
 cd "$ROOT"
-go build -o "$WORK/phonecam" ./cmd/phonecam
+go build -o "$WORK/sightline" ./cmd/sightline
 go build -o "$WORK/fakecam" ./tools/fakecam
 cd "$WORK"
 ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -t 10 -c:v libx264 -preset veryfast -g 30 -bf 0 -pix_fmt yuv420p -f h264 v.h264
@@ -24,7 +24,7 @@ server:
   pin: "4321"
   data_dir: $WORK/data
 CFG
-./phonecam run -config cfg.yaml >hub.log 2>&1 & PIDS+=($!)
+./sightline run -config cfg.yaml >hub.log 2>&1 & PIDS+=($!)
 sleep 1
 ./fakecam -video v.h264 -audio a.aac -usb 127.0.0.1:27701 -wifi 127.0.0.1:27701 -pin 4321 >cam.log 2>&1 & PIDS+=($!)
 sleep 3

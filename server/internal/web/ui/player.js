@@ -1,4 +1,4 @@
-// Phonecam player: WebSocket + WebCodecs. No dependencies.
+// Sightline player: WebSocket + WebCodecs. No dependencies.
 // mode "live": draw frames as soon as they decode (lowest latency).
 // mode "delay": buffer `delayMs`, then play on the phone's timestamps (smooth).
 export class Player {

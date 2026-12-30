@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ifeelsam/phonecam/server/internal/aac"
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/aac"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
 )
 
 func need(t *testing.T, bins ...string) {

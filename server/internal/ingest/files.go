@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 // incoming is a file being received. It survives path switches because it

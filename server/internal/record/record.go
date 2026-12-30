@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
-	"github.com/ifeelsam/phonecam/server/internal/hub"
-	"github.com/ifeelsam/phonecam/server/internal/mp4"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/mp4"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 type Manager struct {

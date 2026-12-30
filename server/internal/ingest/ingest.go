@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/hub"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 const (

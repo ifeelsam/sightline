@@ -1,4 +1,4 @@
-// Package config loads phonecam's configuration.
+// Package config loads sightline's configuration.
 //
 // The file format is a deliberately small YAML subset (two levels of
 // "key: value", comments, optional quotes) so the binary needs no third-party
@@ -99,15 +99,15 @@ type ADB struct {
 
 // Template is the commented default configuration written by `init`.
 // Parsing it must yield Defaults(); a test enforces this.
-const Template = `# phonecam configuration
-# Docs: https://github.com/ifeelsam/phonecam
+const Template = `# sightline configuration
+# Docs: https://github.com/ifeelsam/sightline
 
 device:
-  # Hardware serial of the phone (shown by "phonecam doctor").
+  # Hardware serial of the phone (shown by "sightline doctor").
   # "auto" uses the only phone connected to this computer.
   id: auto
-  # App-free mode (no Phonecam app needed; streams through USB debugging).
-  # It pauses by itself while the Phonecam app is connected.
+  # App-free mode (no Sightline app needed; streams through USB debugging).
+  # It pauses by itself while the Sightline app is connected.
   # auto = USB when plugged in, Wi-Fi (wireless debugging) otherwise.
   # usb / wireless = only ever use that transport. off = disable app-free mode.
   mode: auto
@@ -119,7 +119,7 @@ device:
   mdns: true
 
 camera:
-  # Use either facing (back/front/external) or a camera id from "phonecam cameras".
+  # Use either facing (back/front/external) or a camera id from "sightline cameras".
   facing: back
   id: ""
   # Resolution and frame rate are fixed: the stream never changes them.
@@ -145,9 +145,9 @@ server:
   # Where the phone app connects (Wi-Fi, and USB through adb reverse).
   app: ":7701"
   # Needed to change camera settings and to pair a phone over Wi-Fi.
-  # "auto" makes one up on first start (see the log or "phonecam pin"); "off" disables it.
+  # "auto" makes one up on first start (see the log or "sightline pin"); "off" disables it.
   pin: auto
-  # Pairings, the generated PIN and other state. Empty = ~/.local/share/phonecam
+  # Pairings, the generated PIN and other state. Empty = ~/.local/share/sightline
   data_dir: ""
 
 record:
@@ -191,14 +191,14 @@ func Defaults() Config {
 	}
 }
 
-// DefaultPath is $XDG_CONFIG_HOME/phonecam/config.yaml.
+// DefaultPath is $XDG_CONFIG_HOME/sightline/config.yaml.
 func DefaultPath() string {
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, ".config")
 	}
-	return filepath.Join(dir, "phonecam", "config.yaml")
+	return filepath.Join(dir, "sightline", "config.yaml")
 }
 
 func Load(path string) (Config, error) {
@@ -487,7 +487,7 @@ func (c Config) DataDir() string {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, ".local", "share")
 	}
-	return filepath.Join(dir, "phonecam")
+	return filepath.Join(dir, "sightline")
 }
 
 // RecordDir returns where recordings go.

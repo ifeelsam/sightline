@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 // Frame is one encoded unit. It is immutable once published.
@@ -376,7 +376,7 @@ func (h *Hub) Get(id string) *Camera {
 	if c, ok := h.cams[id]; ok {
 		return c
 	}
-	if id != "" && id != "default" && id != "phonecam" {
+	if id != "" && id != "default" && id != "sightline" {
 		return nil
 	}
 	var first *Camera

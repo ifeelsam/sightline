@@ -1,5 +1,5 @@
-// Command fakecam pretends to be the Phonecam phone app: it streams a clip
-// (H.264/H.265 Annex-B, optional AAC ADTS audio) to a hub over the Phonecam
+// Command fakecam pretends to be the Sightline phone app: it streams a clip
+// (H.264/H.265 Annex-B, optional AAC ADTS audio) to a hub over the Sightline
 // Wire Protocol, on one or more paths, and answers controls. Use it to test
 // the hub without a phone.
 //
@@ -20,10 +20,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/aac"
-	"github.com/ifeelsam/phonecam/server/internal/camclient"
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/aac"
+	"github.com/ifeelsam/sightline/server/internal/camclient"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 func main() {

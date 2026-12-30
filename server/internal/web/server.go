@@ -25,10 +25,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
-	"github.com/ifeelsam/phonecam/server/internal/hub"
-	"github.com/ifeelsam/phonecam/server/internal/record"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/record"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 //go:embed ui
@@ -136,7 +136,7 @@ func errJSON(w http.ResponseWriter, code int, err error) {
 
 // ---- auth ----
 
-const cookieName = "phonecam_session"
+const cookieName = "sightline_session"
 
 func (s *Server) sign(exp int64) string {
 	m := hmac.New(sha256.New, s.secret)

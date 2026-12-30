@@ -3,6 +3,7 @@
 What the owner (Sam) asked for, and choices already made. Newest at the bottom of each section.
 
 ## Product
+- **Name: Sightline** (renamed from the working name "phonecam" on 2026-12-30). Repo `ifeelsam/sightline`, binary `sightline`, Android package `dev.ifeelsam.sightline`, protocol "Sightline Wire Protocol (SWP)", mDNS `_sightline._tcp`.
 - **Two pieces, one system**: a homelab **hub** (Go binary) *and* an **Android app**. The app also has a **standalone mode** (serves the web UI itself) for friends without a homelab.
 - **Uses**: webcam for video calls; OBS / streaming; **recording videos for YouTube and X (Twitter)**; viewing in a browser.
 - **Features for the first full version**: remote camera controls, recording + snapshots, audio (phone mic).
@@ -21,5 +22,5 @@ What the owner (Sam) asked for, and choices already made. Newest at the bottom o
 - **Recordings**: fragmented MP4 while recording (crash-safe), rewritten to **faststart MP4** on stop (what upload sites want). Interrupted recordings are recovered at startup.
 - **App-free mode** (the original phonecam-relay: scrcpy server over ADB) stays as a fallback camera ("usb"). It **pauses automatically while an app camera is online**, so the two never fight over the camera.
 - **Server is stdlib-only Go**. The proxy in the original build environment blocked Go module downloads, and it also keeps the binary lean.
-- **APK builds in GitHub Actions** (private repo `ifeelsam/phonecam`), with a fixed signing key so updates install over each other.
+- **APK builds in GitHub Actions** (private repo `ifeelsam/sightline`), with a fixed signing key so updates install over each other.
 - **No co-author trailers in commits** (owner's request).

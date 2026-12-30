@@ -1,5 +1,5 @@
 // Package adb wraps the adb command-line tool. Every command goes through the
-// shared adb server, so phonecam can run next to other ADB users (such
+// shared adb server, so sightline can run next to other ADB users (such
 // as immich-relay) on the same phone.
 package adb
 
@@ -160,7 +160,7 @@ func (c Client) SDK(ctx context.Context, serial string) (int, error) {
 
 // Push copies a buffer to the device through a temporary local file.
 func (c Client) Push(ctx context.Context, serial string, data []byte, remote string) error {
-	f, err := os.CreateTemp("", "phonecam-*.jar")
+	f, err := os.CreateTemp("", "sightline-*.jar")
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,6 @@
 package main
 
-import "github.com/ifeelsam/phonecam/server/internal/h26x"
+import "github.com/ifeelsam/sightline/server/internal/h26x"
 
 type h26xParams = h26x.ParamSets
 

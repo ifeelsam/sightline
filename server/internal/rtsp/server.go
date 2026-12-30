@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
-	"github.com/ifeelsam/phonecam/server/internal/hub"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 // Server is a read-only RTSP server: rtsp://host:8554/cam/<id> (and
-// /phonecam for the default camera). Media goes over the RTSP TCP
+// /sightline for the default camera). Media goes over the RTSP TCP
 // connection (interleaved), which every common client supports and which
 // never loses packets.
 type Server struct {
@@ -120,7 +120,7 @@ func (s *Server) handle(c net.Conn) {
 
 func (rc *rtspConn) reply(req *rtspReq, status string, hdr map[string]string, body string) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "RTSP/1.0 %s\r\nCSeq: %s\r\nServer: phonecam\r\n", status, req.hdr["cseq"])
+	fmt.Fprintf(&b, "RTSP/1.0 %s\r\nCSeq: %s\r\nServer: sightline\r\n", status, req.hdr["cseq"])
 	for k, v := range hdr {
 		fmt.Fprintf(&b, "%s: %s\r\n", k, v)
 	}
@@ -150,7 +150,7 @@ func camFromURI(h *hub.Hub, uri string) *hub.Camera {
 	switch {
 	case len(parts) >= 2 && parts[0] == "cam":
 		return h.Get(parts[1])
-	case len(parts) >= 1 && (parts[0] == "phonecam" || parts[0] == ""):
+	case len(parts) >= 1 && (parts[0] == "sightline" || parts[0] == ""):
 		return h.Get("default")
 	}
 	return nil
@@ -231,7 +231,7 @@ func describe(cam *hub.Camera) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sdp := strings.Replace(video, "s=phonecam\r\n", "s=phonecam "+cam.ID+"\r\n", 1)
+	sdp := strings.Replace(video, "s=sightline\r\n", "s=sightline "+cam.ID+"\r\n", 1)
 	if info.Audio != nil && len(info.AudioConfig) >= 2 {
 		sdp += fmt.Sprintf("m=audio 0 RTP/AVP 97\r\na=rtpmap:97 MPEG4-GENERIC/%d/%d\r\n"+
 			"a=fmtp:97 streamtype=5;profile-level-id=1;mode=AAC-hbr;sizelength=13;indexlength=3;indexdeltalength=3;config=%s\r\n"+

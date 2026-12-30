@@ -1,6 +1,6 @@
 # build outputs
-/server/phonecam
-/server/phonecam.bin
+/server/sightline
+/server/sightline.bin
 /server/fakecam
 /server/fakephone
 *.apk

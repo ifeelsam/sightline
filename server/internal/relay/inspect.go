@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ifeelsam/phonecam/server/internal/adb"
-	"github.com/ifeelsam/phonecam/server/internal/config"
-	"github.com/ifeelsam/phonecam/server/internal/scrcpy"
+	"github.com/ifeelsam/sightline/server/internal/adb"
+	"github.com/ifeelsam/sightline/server/internal/config"
+	"github.com/ifeelsam/sightline/server/internal/scrcpy"
 )
 
 // EnsureServer pushes the embedded camera server unless the phone already

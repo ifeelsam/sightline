@@ -33,7 +33,7 @@ async function boot() {
   }
   info = await api('/api/info').catch(() => ({}));
   authed = info.authed;
-  document.title = info.name ? `Phonecam · ${info.name}` : 'Phonecam';
+  document.title = info.name ? `Sightline · ${info.name}` : 'Sightline';
   await loadCams();
   const fromPath = location.pathname.startsWith('/view/') ? decodeURIComponent(location.pathname.slice(6)) : null;
   select(fromPath || q.get('cam') || cams.find((c) => c.online)?.id || cams[0]?.id || 'default');
@@ -364,7 +364,7 @@ async function snapshot() {
   if (blob) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `phonecam-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
+    a.download = `sightline-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
@@ -420,8 +420,8 @@ function renderUse() {
   $('#obsDelay').textContent = `${base}&mode=delay&delay=2000`;
   $('#rtspUrl').textContent = info.rtsp_port ? `rtsp://${location.hostname}:${info.rtsp_port}/cam/${cam}` : 'RTSP is turned off';
   $('#pairNote').textContent = info.pin_required
-    ? `In the Phonecam app, add this homelab (${location.hostname}) and enter the same PIN you use here. Over USB no PIN is needed.`
-    : `In the Phonecam app, add this homelab (${location.hostname}).`;
+    ? `In the Sightline app, add this homelab (${location.hostname}) and enter the same PIN you use here. Over USB no PIN is needed.`
+    : `In the Sightline app, add this homelab (${location.hostname}).`;
 }
 
 boot();

@@ -1,5 +1,5 @@
-// Command phonecam is the Phonecam hub: it receives phone cameras (the
-// Phonecam app over USB and Wi-Fi, or app-free mode through ADB) and serves
+// Command sightline is the Sightline hub: it receives phone cameras (the
+// Sightline app over USB and Wi-Fi, or app-free mode through ADB) and serves
 // them to browsers, OBS, VLC and recordings.
 package main
 
@@ -23,30 +23,30 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/adb"
-	"github.com/ifeelsam/phonecam/server/internal/config"
-	"github.com/ifeelsam/phonecam/server/internal/hub"
-	"github.com/ifeelsam/phonecam/server/internal/ingest"
-	"github.com/ifeelsam/phonecam/server/internal/record"
-	"github.com/ifeelsam/phonecam/server/internal/relay"
-	"github.com/ifeelsam/phonecam/server/internal/rtsp"
-	"github.com/ifeelsam/phonecam/server/internal/scrcpy"
-	"github.com/ifeelsam/phonecam/server/internal/web"
-	"github.com/ifeelsam/phonecam/server/internal/wire"
+	"github.com/ifeelsam/sightline/server/internal/adb"
+	"github.com/ifeelsam/sightline/server/internal/config"
+	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/ingest"
+	"github.com/ifeelsam/sightline/server/internal/record"
+	"github.com/ifeelsam/sightline/server/internal/relay"
+	"github.com/ifeelsam/sightline/server/internal/rtsp"
+	"github.com/ifeelsam/sightline/server/internal/scrcpy"
+	"github.com/ifeelsam/sightline/server/internal/web"
+	"github.com/ifeelsam/sightline/server/internal/wire"
 )
 
 var version = "dev"
 
-const usage = `phonecam - use phones as cameras for OBS, calls, recording and the browser
+const usage = `sightline - use phones as cameras for OBS, calls, recording and the browser
 
 Usage:
-  phonecam run                    start the hub (what the service runs)
-  phonecam init [-force]          write a config file
-  phonecam doctor                 check adb, phones, ports and settings
-  phonecam pin                    show the PIN for controls and Wi-Fi pairing
-  phonecam cameras                list a USB phone's cameras (app-free mode)
-  phonecam pair HOST:PORT [CODE]  pair wireless debugging (app-free mode over Wi-Fi)
-  phonecam version
+  sightline run                    start the hub (what the service runs)
+  sightline init [-force]          write a config file
+  sightline doctor                 check adb, phones, ports and settings
+  sightline pin                    show the PIN for controls and Wi-Fi pairing
+  sightline cameras                list a USB phone's cameras (app-free mode)
+  sightline pair HOST:PORT [CODE]  pair wireless debugging (app-free mode over Wi-Fi)
+  sightline version
 
 Common flag: -config PATH (default %s)
 `
@@ -72,7 +72,7 @@ func main() {
 	case "pin":
 		err = cmdPIN(args)
 	case "version", "-v", "--version":
-		fmt.Printf("phonecam %s (scrcpy server %s)\n", version, scrcpy.Version)
+		fmt.Printf("sightline %s (scrcpy server %s)\n", version, scrcpy.Version)
 	case "help", "-h", "--help":
 		fmt.Printf(usage, config.DefaultPath())
 	default:
@@ -207,7 +207,7 @@ func cmdRun(args []string) error {
 	srv := &http.Server{Handler: ws.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go srv.Serve(httpLn)
 
-	log.Info("phonecam is running", "version", version, "web", "http://"+displayAddr(httpLn.Addr()), "app_port", appLn.Addr().String(),
+	log.Info("sightline is running", "version", version, "web", "http://"+displayAddr(httpLn.Addr()), "app_port", appLn.Addr().String(),
 		"rtsp_port", rtspPort, "recordings", cfg.RecordDir())
 	if pin != "" {
 		log.Info("PIN for controls and Wi-Fi pairing", "pin", pin)
@@ -234,7 +234,7 @@ func displayAddr(a net.Addr) string {
 }
 
 // keepADBReverse makes the app port reachable from every USB phone at
-// 127.0.0.1, so the Phonecam app connects over the cable with no setup.
+// 127.0.0.1, so the Sightline app connects over the cable with no setup.
 func keepADBReverse(ctx context.Context, c adb.Client, appAddr string, log *slog.Logger) {
 	_, port, _ := net.SplitHostPort(appAddr)
 	if _, err := exec.LookPath(c.Binary); err != nil {
@@ -328,7 +328,7 @@ func forwardOnce(ctx context.Context, c *hub.Camera, cfg config.Config) error {
 					pub.Close()
 				}
 				var err error
-				pub, err = rtsp.Dial(cfg.Forward.URL, rtsp.Track{Codec: info.Video.Codec, Params: ps}, cfg.Forward.WriteTimeout, "phonecam/"+version)
+				pub, err = rtsp.Dial(cfg.Forward.URL, rtsp.Track{Codec: info.Video.Codec, Params: ps}, cfg.Forward.WriteTimeout, "sightline/"+version)
 				if err != nil {
 					return err
 				}
@@ -390,7 +390,7 @@ func cmdDoctor(args []string) error {
 		bad("%v", err)
 		return errors.New("fix the config file first")
 	case !found:
-		warn("no config at %s (using defaults; run \"phonecam init\")", *path)
+		warn("no config at %s (using defaults; run \"sightline init\")", *path)
 	default:
 		ok("%s", *path)
 	}
@@ -434,7 +434,7 @@ func cmdDoctor(args []string) error {
 	if len(phones) == 0 {
 		bad("no phone connected")
 		hint("USB: enable Developer options > USB debugging and plug the phone in")
-		hint("Wi-Fi: enable Developer options > Wireless debugging, then \"phonecam pair\"")
+		hint("Wi-Fi: enable Developer options > Wireless debugging, then \"sightline pair\"")
 		return errors.New("no phone found")
 	}
 	for _, p := range phones {
@@ -449,7 +449,7 @@ func cmdDoctor(args []string) error {
 			problems++
 		}
 		if len(p.Transports) > 1 {
-			warn("this phone is connected over USB and Wi-Fi at once. phonecam handles that,")
+			warn("this phone is connected over USB and Wi-Fi at once. sightline handles that,")
 			hint("but tools that use \"the only connected device\" (e.g. immich-relay with")
 			hint("device_serial: auto) will see two devices: give them the USB serial %s", p.Transports[adb.USB])
 		}
@@ -476,7 +476,7 @@ func cmdDoctor(args []string) error {
 			} else {
 				ok("configured: %s camera, %s @ %d fps, %s", cfg.Camera.Facing, cfg.Camera.Size, cfg.Camera.FPS, cfg.Camera.Codec)
 			}
-			hint("\"phonecam cameras\" shows every supported size and frame rate")
+			hint("\"sightline cameras\" shows every supported size and frame rate")
 		}
 	}
 
@@ -487,7 +487,7 @@ func cmdDoctor(args []string) error {
 		}
 		ln, err := net.Listen("tcp", addr)
 		if err != nil {
-			warn("%s port %s is in use (fine if phonecam is already running)", name, addr)
+			warn("%s port %s is in use (fine if sightline is already running)", name, addr)
 			continue
 		}
 		ln.Close()
@@ -497,7 +497,7 @@ func cmdDoctor(args []string) error {
 	if problems > 0 {
 		return fmt.Errorf("%d problem(s) found", problems)
 	}
-	fmt.Println("\nAll good. Start it with \"phonecam run\" or the systemd service.")
+	fmt.Println("\nAll good. Start it with \"sightline run\" or the systemd service.")
 	return nil
 }
 
@@ -556,7 +556,7 @@ func cmdInit(args []string) error {
 	if err := os.WriteFile(*path, []byte(content), 0o600); err != nil {
 		return err
 	}
-	fmt.Printf("Wrote %s\nNext: phonecam doctor\n", *path)
+	fmt.Printf("Wrote %s\nNext: sightline doctor\n", *path)
 	return nil
 }
 
@@ -564,7 +564,7 @@ func cmdPair(args []string) error {
 	fs, path := flags("pair")
 	fs.Parse(args)
 	if fs.NArg() < 1 {
-		return errors.New(`usage: phonecam pair HOST:PORT [CODE]
+		return errors.New(`usage: sightline pair HOST:PORT [CODE]
   On the phone: Developer options > Wireless debugging > Pair device with pairing code.
   Use the IP address & port and the six-digit code shown in that dialog.`)
 	}

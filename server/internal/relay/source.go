@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ifeelsam/phonecam/server/internal/adb"
-	"github.com/ifeelsam/phonecam/server/internal/scrcpy"
+	"github.com/ifeelsam/sightline/server/internal/adb"
+	"github.com/ifeelsam/sightline/server/internal/scrcpy"
 )
 
 // stream is an open camera stream from some source.

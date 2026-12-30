@@ -2,17 +2,17 @@
 # Turn the network stream into a regular webcam on ANOTHER Linux computer, so
 # Zoom, Meet, Discord, OBS and browsers see it as /dev/videoN.
 #
-#   sudo modprobe v4l2loopback video_nr=10 exclusive_caps=1 card_label="PhoneCam"
-#   ./webcam-sink.sh rtsp://homelab:8554/phonecam /dev/video10
+#   sudo modprobe v4l2loopback video_nr=10 exclusive_caps=1 card_label="Sightline"
+#   ./webcam-sink.sh rtsp://homelab:8554/sightline /dev/video10
 #
 # It reconnects by itself whenever the stream drops. Needs ffmpeg.
 set -u
-URL=${1:-rtsp://homelab:8554/phonecam}
+URL=${1:-rtsp://homelab:8554/sightline}
 DEV=${2:-/dev/video10}
 
 if [ ! -e "$DEV" ]; then
   echo "$DEV does not exist. Load v4l2loopback first:" >&2
-  echo "  sudo modprobe v4l2loopback video_nr=${DEV#/dev/video} exclusive_caps=1 card_label=PhoneCam" >&2
+  echo "  sudo modprobe v4l2loopback video_nr=${DEV#/dev/video} exclusive_caps=1 card_label=Sightline" >&2
   exit 1
 fi
 

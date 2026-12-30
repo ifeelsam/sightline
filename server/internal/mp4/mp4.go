@@ -12,7 +12,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/ifeelsam/phonecam/server/internal/h26x"
+	"github.com/ifeelsam/sightline/server/internal/h26x"
 )
 
 // Track describes one stream of the recording.
@@ -225,7 +225,7 @@ func trak(w *bw, id uint32, t Track, tb *tables) error {
 		w.str("soun")
 	}
 	w.zero(12)
-	w.str("phonecam\x00")
+	w.str("sightline\x00")
 	w.end(hd)
 	mi := w.start("minf")
 	if t.Video {

@@ -32,7 +32,7 @@ case "${1:-}" in
       "getprop ro.serialno") echo R58TEST ;;
       "getprop ro.boot.serialno") echo R58TEST ;;
       "getprop ro.build.version.sdk") echo 34 ;;
-      sha256sum*) [ -f "$S/pushed" ] && echo "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536  /data/local/tmp/phonecam-server.jar" ;;
+      sha256sum*) [ -f "$S/pushed" ] && echo "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536  /data/local/tmp/sightline-server.jar" ;;
       CLASSPATH=*list_cameras=true*)
         echo "[server] INFO: Device: [Fake] Phone (Android 14)"
         echo "[server] INFO: List of cameras:"
