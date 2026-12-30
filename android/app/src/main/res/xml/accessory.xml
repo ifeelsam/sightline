@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How the hub introduces itself over USB; must match server/internal/aoa. -->
+<resources>
+    <usb-accessory manufacturer="Sightline" model="Hub" />
+</resources>

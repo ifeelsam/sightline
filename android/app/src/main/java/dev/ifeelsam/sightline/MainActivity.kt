@@ -4,8 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -38,6 +40,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var surface: SurfaceHolder? = null
     private var shownOn: Engine? = null
     private var askedPin = false
+    private var askedCable = false
     private val main = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() { show(); main.postDelayed(this, 1000) }
@@ -65,11 +68,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        if (CameraService.engine == null) startCamera() // from the tile or the notification
+        val e = CameraService.engine
+        when {
+            e == null -> startCamera() // from the tile, the notification or a cable
+            intent?.action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED -> e.useCable(true)
+            else -> e.useCable(false) // perhaps just allowed
+        }
     }
 
     override fun onStart() {
         super.onStart()
+        allowCable()
         CameraService.onChange = ::show
         main.post(tick)
     }
@@ -81,6 +90,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     // ---- permissions ----
+
+    /** Android asks this itself when the cable goes in, but people may have dismissed it. */
+    private fun allowCable() {
+        val usb = getSystemService(UsbManager::class.java) ?: return
+        val hub = usb.accessoryList?.firstOrNull { it.manufacturer == "Sightline" && !usb.hasPermission(it) } ?: return
+        if (askedCable) return
+        askedCable = true
+        usb.requestPermission(hub, PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_MUTABLE))
+    }
 
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
@@ -150,20 +168,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         attach()
         val e = CameraService.engine
         findViewById<TextView>(R.id.status).text = if (e == null) "The camera is off" else CameraService.summary(e)
-        findViewById<TextView>(R.id.usb).text = "USB: " + path(e, Wire.USB)
-        findViewById<TextView>(R.id.wifi).text = "Wi-Fi: " + path(e, Wire.WIFI)
+        findViewById<TextView>(R.id.usb).text = "USB: " + path(e, Wire.USB, e?.overUsb)
+        findViewById<TextView>(R.id.wifi).text = "Wi-Fi: " + path(e, Wire.WIFI, e?.paths?.get(Wire.WIFI))
         findViewById<TextView>(R.id.web).run { text = e?.webNote(); visibility = if (text.isEmpty()) View.GONE else View.VISIBLE }
         findViewById<Button>(R.id.power).text = if (e == null) "Start" else "Stop"
         findViewById<View>(R.id.hub).isEnabled = e != null
         findViewById<View>(R.id.settings).isEnabled = e != null
         val needs = e?.paths?.get(Wire.WIFI)?.state == PathState.NEEDS_PIN
         // Over USB the hub pairs the phone by itself, so do not bother anyone then.
-        if (needs && !askedPin && e?.paths?.get(Wire.USB)?.state != PathState.ACTIVE) askPin()
+        if (needs && !askedPin && e?.overUsb?.state != PathState.ACTIVE) askPin()
         if (!needs) askedPin = false
     }
 
-    private fun path(e: Engine?, kind: String): String {
-        val p = e?.paths?.get(kind) ?: return "off"
+    private fun path(e: Engine?, kind: String, p: Engine.PathStatus?): String {
+        if (e == null || p == null) return "off"
         return when (p.state) {
             PathState.OFF -> if (kind == Wire.WIFI) "looking for a hub on this network" else "off"
             PathState.SEARCHING -> if (kind == Wire.USB) "not connected" else "trying ${e.chosen?.host ?: "the hub"}"

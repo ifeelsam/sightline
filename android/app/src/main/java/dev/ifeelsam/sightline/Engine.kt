@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.BatteryManager
@@ -16,8 +17,10 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.OrientationEventListener
 import android.view.Surface
+import dev.ifeelsam.sightline.link.AccessoryLink
 import dev.ifeelsam.sightline.link.CameraClient
 import dev.ifeelsam.sightline.link.Discovery
+import dev.ifeelsam.sightline.link.Link
 import dev.ifeelsam.sightline.link.PathState
 import dev.ifeelsam.sightline.link.WebServer
 import dev.ifeelsam.sightline.link.Wire
@@ -30,6 +33,8 @@ import dev.ifeelsam.sightline.media.Recorder
 import dev.ifeelsam.sightline.media.VideoEncoder
 import dev.ifeelsam.sightline.media.readCaps
 import org.json.JSONObject
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -131,6 +136,36 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
             .flatMap { it.inetAddresses.toList() }.filter { it is Inet4Address }
     }.getOrDefault(emptyList())
 
+    private val usb = context.getSystemService(UsbManager::class.java)
+    private var cable = false
+
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = useCable(false)
+    }
+
+    private fun hubOnCable() = usb?.accessoryList?.firstOrNull { it.manufacturer == "Sightline" && usb.hasPermission(it) }
+
+    /** Connects over the cable if a hub is at its other end. [replugged] means an open connection cannot be the current one. */
+    @Synchronized
+    fun useCable(replugged: Boolean) {
+        val on = hubOnCable() != null
+        if (on == cable && !replugged) return
+        cable = on
+        client.setCable(store.hub?.let { store.token(it.id) }, if (on) ::openCable else null)
+    }
+
+    private fun openCable(): Link {
+        val fd = try {
+            hubOnCable()?.let(usb::openAccessory)
+        } catch (e: RuntimeException) { // SecurityException and IllegalArgumentException when just unplugged
+            throw IOException(e)
+        } ?: throw IOException("no hub on the cable")
+        return AccessoryLink(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor), fd::close)
+    }
+
+    /** The better of the two ways to use a cable. */
+    val overUsb get() = paths[Wire.ACCESSORY]?.takeIf { it.state == PathState.ACTIVE || it.state == PathState.STANDBY } ?: paths[Wire.USB]
+
     private val battery = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = sendState(i)
     }
@@ -156,7 +191,9 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         client.start()
         client.setAddress(Wire.USB, "127.0.0.1", Store.DEFAULT_PORT, store.hub?.let { store.token(it.id) })
         store.hub?.let(::useWifi)
+        useCable(false)
         context.registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, handler)
+        context.registerReceiver(unplugged, IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED), null, handler)
         context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         context.getSystemService(PowerManager::class.java).addThermalStatusListener(context.mainExecutor, thermal)
         tilt.enable()
@@ -173,6 +210,7 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
     fun stop() {
         tilt.disable()
         context.unregisterReceiver(battery)
+        context.unregisterReceiver(unplugged)
         context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
         context.getSystemService(PowerManager::class.java).removeThermalStatusListener(thermal)
         web?.stop()

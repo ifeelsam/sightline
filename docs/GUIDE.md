@@ -14,9 +14,9 @@ curl -fsSL https://raw.githubusercontent.com/ifeelsam/sightline/main/server/scri
 
 It builds the hub, starts it, and prints the address and the **PIN**. The same command updates it later; settings and recordings are kept.
 
-- **Phones on a USB cable** also need `adb`: `sudo apt install adb` (Debian/Ubuntu) or `sudo pacman -S android-tools` (Arch).
+- **USB debugging on?** Then the cable also needs `adb`: `sudo apt install adb` (Debian/Ubuntu) or `sudo pacman -S android-tools` (Arch).
 - **Keep it running while you are logged out**: `sudo loginctl enable-linger $USER`
-- **macOS**: the same command works, but start the hub yourself with `~/.local/bin/sightline run`.
+- **macOS**: the same command works, but start the hub yourself with `~/.local/bin/sightline run`. USB there needs USB debugging and `adb`.
 
 Open `http://localhost:7702` on that computer. From any other device, use the computer's address instead of `localhost`, for example `http://192.168.1.10:7702`. `hostname -I` shows the address.
 
@@ -25,7 +25,13 @@ Open `http://localhost:7702` on that computer. From any other device, use the co
 2. Open the app and allow the camera and microphone.
 3. Connect it. Doing both is best: if the cable is pulled, Wi-Fi takes over.
    - **Wi-Fi**: the app finds the hub by itself and asks for its PIN once. Not found? Press **Hub**, then **Type an address**.
-   - **USB**: turn on [USB debugging](https://developer.android.com/studio/debug/dev-options), plug the phone into the hub's computer and accept the question on the phone. No PIN needed.
+   - **USB**: run this once on the hub's computer, so the hub may use the USB port:
+     ```bash
+     sightline usb-rule | sudo sh
+     ```
+     Then plug the phone in. It asks to open Sightline: tick **Always** and press **OK**. From then on, plugging in starts the camera by itself. No PIN needed.
+
+     With USB debugging turned on, the cable works through `adb` instead and does not need this.
 
 The camera keeps running with the screen off. Stop it from the notification, the app, or the Quick Settings tile.
 
@@ -81,7 +87,8 @@ sightline doctor
 | `sightline: command not found` | Use `~/.local/bin/sightline`. |
 | Forgot the PIN | `sightline pin` |
 | The phone does not find the hub | Both must be on the same network; guest Wi-Fi often keeps devices apart. Or type the address in the app: **Hub**, then **Type an address**. |
-| USB does not connect | Unlock the phone and accept "Allow USB debugging". Some cables only charge. |
+| USB does not connect | Run `sightline doctor`. Try another cable, some only charge. With USB debugging on, unlock the phone and accept "Allow USB debugging". |
+| The phone no longer offers file transfer on this computer | The hub is using the cable. Set `usb: false` under `server:`, see below. The camera then uses Wi-Fi, or the cable with USB debugging on. |
 | "The camera is off. Tap to start it again." | Android stopped the app. Tap the notification. |
 | No sound in the browser | Browsers start muted: click the picture or the speaker button. |
 

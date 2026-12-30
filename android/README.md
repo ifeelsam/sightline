@@ -7,7 +7,7 @@ Streams the phone's camera and microphone to the hub over USB and Wi-Fi at the s
 2. Open it on the phone and allow installing from that source, or run `adb install -r sightline.apk`.
 3. Open the app and allow the camera and microphone. It finds the hub by itself.
 
-**USB**: plug the phone into the hub's computer with USB debugging on. That also pairs the phone.
+**USB**: plug the phone into the hub's computer and allow it to open Sightline (on the computer, run `sightline usb-rule | sudo sh` once). With USB debugging on it goes through `adb` instead. Either way pairs the phone.
 **Wi-Fi only**: the app asks for the hub PIN once (`sightline pin` shows it). If it does not find the hub, press *Hub* → *Type an address*.
 
 The camera keeps running with the screen off. Stop it from the notification, the app, or the Quick Settings tile.
@@ -35,6 +35,8 @@ Needs JDK 21, the Android SDK and Go.
 ./scripts/interop.sh                    # the protocol client against the real hub
 ./gradlew assembleRelease               # app/build/outputs/apk/release/app-release.apk
 ```
+
+`./scripts/usb-emulator.sh emulator-5554` tests USB without debugging in an Android 17 emulator, with the hub running inside it.
 
 In an emulator: run a hub, then `adb reverse tcp:7701 tcp:7701` is the USB path, and the hub address `10.0.2.2` is the Wi-Fi path. Turn the phone with `adb emu rotate`.
 

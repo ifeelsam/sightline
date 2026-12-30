@@ -118,11 +118,12 @@ class CameraService : Service() {
         /** One line for the notification, the tile and the screen. */
         fun summary(e: Engine): String {
             e.problem?.let { return it }
+            val usb = e.overUsb?.state
             fun state(kind: String) = e.paths[kind]?.state
             val hub = e.hubName ?: "the hub"
             return when {
-                state(Wire.USB) == PathState.ACTIVE -> "Streaming to $hub over USB" + if (state(Wire.WIFI) == PathState.STANDBY) ", Wi-Fi ready" else ""
-                state(Wire.WIFI) == PathState.ACTIVE -> "Streaming to $hub over Wi-Fi" + if (state(Wire.USB) == PathState.STANDBY) ", USB ready" else ""
+                usb == PathState.ACTIVE -> "Streaming to $hub over USB" + if (state(Wire.WIFI) == PathState.STANDBY) ", Wi-Fi ready" else ""
+                state(Wire.WIFI) == PathState.ACTIVE -> "Streaming to $hub over Wi-Fi" + if (usb == PathState.STANDBY) ", USB ready" else ""
                 state(Wire.WIFI) == PathState.NEEDS_PIN -> "Enter the hub PIN to connect"
                 else -> e.webNote()?.substringBefore('\n') ?: "Looking for the hub"
             }

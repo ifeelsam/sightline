@@ -55,6 +55,9 @@ class CameraClient(
     private inner class Route(val kind: String) {
         var host: String? = null
         var port = 0
+
+        /** Opens the USB cable; used instead of an address. */
+        var open: (() -> Link)? = null
         var token: String? = null
         var pin: String? = null
         var changes = 0
@@ -69,10 +72,13 @@ class CameraClient(
         }
     }
 
-    private inner class Path(val route: Route, val socket: Socket) {
+    private inner class Path(val route: Route, val link: Link) {
         val outbox = ArrayDeque<Message>()
         val header: ByteBuffer = ByteBuffer.allocate(Wire.HEADER + Wire.MEDIA_HEADER)
         var closed = false
+
+        /** When the hub was last heard. A socket has its own time limit, a cable does not. */
+        @Volatile var heard = System.nanoTime()
 
         /** The hub's last word on this path, and the resume_from that came with it. */
         var primary = false
@@ -85,7 +91,7 @@ class CameraClient(
         fun close() = lock.withLock {
             closed = true
             wake.signalAll()
-            runCatching { socket.close() }
+            runCatching { link.close() }
         }
     }
 
@@ -107,7 +113,8 @@ class CameraClient(
     private val session = UUID.randomUUID().toString()
     private val usb = Route(Wire.USB)
     private val wifi = Route(Wire.WIFI)
-    private val routes = listOf(usb, wifi)
+    private val cable = Route(Wire.ACCESSORY)
+    private val routes = listOf(cable, usb, wifi)
     private val uploads = ArrayDeque<Upload>()
     private var seq = 0L
     private var fileId = 0
@@ -139,6 +146,9 @@ class CameraClient(
             it.port = port
         }
     }
+
+    /** Uses the cable [open] returns, or stops using it. */
+    fun setCable(token: String?, open: (() -> Link)?) = change(Wire.ACCESSORY) { it.token = token; it.open = open }
 
     fun setPin(pin: String) = change(Wire.WIFI) { it.pin = pin }
 
@@ -229,21 +239,21 @@ class CameraClient(
 
     private fun keepConnected(r: Route) {
         while (true) {
-            val host: String
-            val port: Int
+            val open: () -> Link
             val seen: Int
             lock.withLock {
-                while (r.host == null && !stopped) {
+                while (r.host == null && r.open == null && !stopped) {
                     r.report(PathState.OFF)
                     wake.await()
                 }
                 if (stopped) return
-                host = r.host!!
-                port = r.port
+                val host = r.host
+                val port = r.port
+                open = r.open ?: { dial(host!!, port) }
                 seen = r.changes
             }
             val refused = try {
-                connect(r, host, port)
+                open().use { connect(r, it) }
                 null
             } catch (e: Refused) {
                 e.message!!
@@ -271,14 +281,24 @@ class CameraClient(
 
     private class Refused(reason: String) : IOException(reason)
 
-    private fun connect(r: Route, host: String, port: Int) = Socket().use { socket ->
-        socket.tcpNoDelay = true
-        socket.sendBufferSize = SEND_BUFFER // or an upload queues seconds of data ahead of live frames
-        socket.connect(InetSocketAddress(host, port), DEAD_MS)
-        socket.soTimeout = HELLO_MS
-        val path = Path(r, socket)
-        val out = BufferedOutputStream(socket.getOutputStream(), 64 shl 10)
-        val input = WireReader(socket.getInputStream())
+    private fun dial(host: String, port: Int): Link {
+        val socket = Socket()
+        try {
+            socket.tcpNoDelay = true
+            socket.sendBufferSize = SEND_BUFFER // or an upload queues seconds of data ahead of live frames
+            socket.connect(InetSocketAddress(host, port), DEAD_MS)
+            socket.soTimeout = DEAD_MS
+            return SocketLink(socket)
+        } catch (e: IOException) {
+            socket.close()
+            throw e
+        }
+    }
+
+    private fun connect(r: Route, link: Link) {
+        val path = Path(r, link)
+        val out = BufferedOutputStream(link.output, 64 shl 10)
+        val input = WireReader(link.input)
         val hello = lock.withLock {
             JSONObject().put("proto", 1).put("device_id", identity.deviceId).put("name", identity.name)
                 .put("platform", identity.platform).put("app_version", identity.appVersion).put("session", session)
@@ -287,7 +307,9 @@ class CameraClient(
         }
         write(path, out, Message(Wire.HELLO, hello.toString()))
         out.flush()
+        link.sync(System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DEAD_MS.toLong()))
         val reply = input.read()
+        path.heard = System.nanoTime()
         val json = JSONObject(String(reply.payload))
         if (reply.type == Wire.BYE) throw Refused(json.optString("reason"))
         if (reply.type != Wire.WELCOME) throw IOException("expected WELCOME")
@@ -306,8 +328,7 @@ class CameraClient(
                 if (json.optString("role") == "primary") promote(path, json.optLong("resume_from"))
             }
             thread(name = "send-${r.kind}") { send(path, out) }
-            socket.soTimeout = DEAD_MS
-            while (true) receive(path, input.read())
+            while (true) input.read().let { path.heard = System.nanoTime(); receive(path, it) }
         } finally {
             path.close()
             lock.withLock {
@@ -395,6 +416,7 @@ class CameraClient(
                 var finished = false
                 lock.withLock {
                     val now = System.nanoTime()
+                    if (now - p.heard > DEAD_NS) p.closed = true
                     message = p.outbox.removeFirstOrNull()
                     if (message == null && p.closed) finished = true
                     if (message == null && !finished && now >= nextPing) {
@@ -552,7 +574,7 @@ class CameraClient(
         const val NEEDS_PIN = "pairing required"
         const val OTHER_HUB = "connected to another hub"
         const val DEAD_MS = 2000
-        const val HELLO_MS = 5000
+        const val DEAD_NS = DEAD_MS * 1_000_000L
         const val RETRY_MS = 500L
         const val PING_NS = 500_000_000L
         const val CHUNK = 64 shl 10

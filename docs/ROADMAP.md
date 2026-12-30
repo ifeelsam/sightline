@@ -64,9 +64,10 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 **Acceptance**: recording on the phone during a USB pull still uploads completely afterwards; a browser on the LAN can watch and control the phone with no hub running.
 
 ## Phase 4: USB without debugging (AOA) (target `v0.5.0`)
-- [ ] Hub: pure-Go usbfs driver (ioctls on `/dev/bus/usb`): detect Android phones, switch them to accessory mode (AOA v2, `accessory+adb` PID 0x2D01 so ADB/immich-relay keep working), bulk-pipe a `net.Conn` into `ingest.Handle(conn, "usb-aoa")`; udev rule in `packaging/`
-- [ ] Android: `UsbAccessory` intent filter (launches the app on plug-in, which also satisfies foreground-start rules), read/write bulk streams as a path
-- [ ] Prefer AOA over adb-reverse when both exist; document the one-time "always open Sightline" prompt
+- [x] Hub: pure-Go usbfs driver (ioctls on `/dev/bus/usb`): detect Android phones, switch them to accessory mode (AOA v2, `accessory+adb` PID 0x2D01 so ADB/immich-relay keep working), bulk-pipe a `net.Conn` into `ingest.Handle(conn, "usb-aoa")`; udev rule from `sightline usb-rule`
+- [x] Android: `UsbAccessory` intent filter (launches the app on plug-in, which also satisfies foreground-start rules), read/write bulk streams as a path
+- [x] Prefer AOA over adb-reverse when both exist; document the one-time "always open Sightline" prompt
+  - Tested with Android 17's own accessory driver in an emulator (`android/scripts/usb-emulator.sh`), on the emulator's Linux. Not checked: a real phone and cable, other phone makers.
 
 **Acceptance**: with USB debugging **off**, plugging the phone in starts streaming over USB; immich-relay (debugging on) keeps working when it is on.
 

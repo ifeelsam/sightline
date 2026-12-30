@@ -33,6 +33,7 @@ Tools for testing without a phone:
 - `server/tools/fakecam`: fake **Sightline app** (protocol client, multipath, controls, audio).
 - `server/tools/fakephone`: fake **scrcpy server** for app-free mode (`sightline run -debug-source`).
 - `server/scripts/fake-adb`: fake `adb` for testing USB/Wi-Fi selection in app-free mode.
+- `android/scripts/usb-emulator.sh`: USB without debugging (accessory mode) in an Android 17 emulator, with the real app and the hub inside it.
 - `server/internal/camclient`: the reference camera implementation; **port its logic to Kotlin/Swift** (resume buffer, roles, replay).
 
 Android (JDK 21, Android SDK, Go), when `android/` or the protocol changed:

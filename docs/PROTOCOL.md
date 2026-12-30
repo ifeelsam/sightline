@@ -56,6 +56,19 @@ QR code or manual entry; USB/ADB: `adb reverse tcp:7701 tcp:7701` then dial
 `127.0.0.1:7701`; AOA: the USB pipe is the connection). For iPhone over USB the
 hub dials the camera through usbmuxd; after that the roles are identical.
 
+**AOA.** The hub introduces itself as manufacturer `Sightline`, model `Hub`.
+The cable has no "connect", so either side may find leftovers of an earlier
+connection in it:
+
+- HELLO, and the WELCOME or BYE that answers it, start a new USB transfer. The
+  hub skips transfers until one starts with a HELLO; the camera, having sent
+  one, skips until one starts with WELCOME or BYE.
+- A HELLO in the middle of a connection starts a new one.
+- While waiting for a HELLO the hub sends a PING every 500 ms, which wakes a
+  camera that is still reading for a connection that is gone.
+- Transfers are at most 16 KiB and never consist of full packets only, because
+  the receiver only gets a transfer when it ends with a packet that is not full.
+
 The camera sends HELLO first:
 
 ```json

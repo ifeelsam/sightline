@@ -32,11 +32,12 @@ object Wire {
     /** The hub only sends small JSON, so a phone never needs to accept more. */
     const val MAX_INCOMING = 1 shl 20
 
+    const val ACCESSORY = "usb-aoa"
     const val USB = "usb-adb"
     const val WIFI = "wifi"
 
     fun rank(path: String) = when (path) {
-        "usb-aoa" -> 3
+        ACCESSORY -> 3
         USB -> 2
         WIFI -> 1
         else -> 0

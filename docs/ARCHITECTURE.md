@@ -7,7 +7,7 @@
  │ Mic ─► AAC                   │══════════════════│            promotion, pairing, file uploads     │
  │ protocol client              │  Wi-Fi (standby) │   │                                            │
  │  • resume buffer (8 MiB)     │──────────────────│   ▼                                            │
- │  • primary/standby paths     │  USB-AOA (plan)  │ hub      ── per camera: GOP cache + fan-out     │
+ │  • primary/standby paths     │  or USB-AOA      │ hub      ── per camera: GOP cache + fan-out     │
  │  • controls, state, caps     │                  │   │  ▲                                         │
  │  • file upload (recordings)  │                  │   │  └── relay (app-free mode: scrcpy via ADB)  │
  │ standalone mode: same web UI │                  │   ├──► web: UI, /ws/stream (WebCodecs), API    │
@@ -31,6 +31,7 @@
 | `record` | recording manager, recordings folder, quota, crash recovery |
 | `rtsp` | RTSP **server** (read-only) and RTSP **publisher** (forward) |
 | `web` | HTTP API, PIN auth (HMAC cookies, rate limit), WebSocket media, embedded UI |
+| `aoa` | USB without debugging: finds phones, switches them to accessory mode, turns the cable into a `net.Conn` (Linux) |
 | `mdns` | advertises the hub as `_sightline._tcp` so the app finds it |
 | `config` | small YAML-subset config with validation |
 
