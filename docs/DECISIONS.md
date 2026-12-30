@@ -1,0 +1,25 @@
+# Decisions
+
+What the owner (Sam) asked for, and choices already made. Newest at the bottom of each section.
+
+## Product
+- **Two pieces, one system**: a homelab **hub** (Go binary) *and* an **Android app**. The app also has a **standalone mode** (serves the web UI itself) for friends without a homelab.
+- **Uses**: webcam for video calls; OBS / streaming; **recording videos for YouTube and X (Twitter)**; viewing in a browser.
+- **Features for the first full version**: remote camera controls, recording + snapshots, audio (phone mic).
+- **Recording**: offer all three: **on the phone** (best quality, file copied to the hub automatically), **on the homelab** (from the live stream), and **both**. Chosen per recording in the UI.
+- **Playback**: two modes. **Live** (lowest latency, "RTC-like") and **Delay** (buffered 1–5 s, smoothest). Both are available to browsers and OBS.
+- **Access**: **watching is open on the LAN; changing settings needs a PIN** (the same PIN pairs a phone over Wi-Fi). USB connections need no PIN (physical access is the pairing).
+- **Call PCs**: Linux, macOS and Windows. Approach: OBS browser source + OBS Virtual Camera on all three; a lighter native path can come later (ROADMAP phase 5).
+- **Priority**: lean on memory, easy to use, **as uninterruptible as possible**. Sam left the transport choice to us, with iOS support expected later.
+- **Owner's phone**: Android 13–14, always plugged into the homelab over USB (which also runs [immich-relay](https://github.com/ifeelsam/immich-relay) over ADB on the same cable), on one fixed Wi-Fi network.
+
+## Technical
+- **Transport**: one framed protocol (docs/PROTOCOL.md) over any byte stream. Paths, best first: USB-AOA (planned) > USB via `adb reverse` > Wi-Fi. The phone connects over **all** paths at once; one is primary, the rest are hot standby. The phone keeps an 8 MiB resume buffer, so a path switch replays in-flight frames instead of losing them. iOS will use usbmuxd for USB.
+- **Hub never re-encodes**. Fan-out is zero-copy, with a per-camera GOP cache (24 MiB cap) for instant start, and per-viewer bounded queues that skip to the next keyframe when a viewer falls behind.
+- **Browsers**: raw Annex-B over WebSocket, decoded with **WebCodecs** (no WebRTC stack: too heavy for a stdlib-only server). Live = draw on decode; Delay = timestamp-scheduled playback with A/V sync.
+- **OBS**: browser source (`/view/<id>?clean=1&mode=live|delay`) or the built-in **RTSP** server (`rtsp://hub:8554/cam/<id>`, TCP interleaved).
+- **Recordings**: fragmented MP4 while recording (crash-safe), rewritten to **faststart MP4** on stop (what upload sites want). Interrupted recordings are recovered at startup.
+- **App-free mode** (the original phonecam-relay: scrcpy server over ADB) stays as a fallback camera ("usb"). It **pauses automatically while an app camera is online**, so the two never fight over the camera.
+- **Server is stdlib-only Go**. The proxy in the original build environment blocked Go module downloads, and it also keeps the binary lean.
+- **APK builds in GitHub Actions** (private repo `ifeelsam/phonecam`), with a fixed signing key so updates install over each other.
+- **No co-author trailers in commits** (owner's request).

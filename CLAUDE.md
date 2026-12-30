@@ -1,0 +1,40 @@
+# CLAUDE.md: working on Phonecam
+
+Read these first, in order:
+1. `docs/DECISIONS.md`: what the owner (Sam) asked for and the choices already made. Do not reopen them without asking him.
+2. `docs/ARCHITECTURE.md`: how the pieces fit.
+3. `docs/PROTOCOL.md`: the phone ↔ hub wire protocol. The Android and iOS apps must follow it exactly.
+4. `docs/ROADMAP.md`: the phases. **Work phase by phase, task by task, in order**, and tick tasks off in that file as you finish them.
+5. `docs/COMMIT_STRATEGY.md`: how to commit. Follow it for every commit.
+
+## Priorities (in this order)
+1. **Uninterruptible**: a stream must survive cable pulls, Wi-Fi drops, hub restarts and app restarts with as little gap as possible.
+2. **Lean on memory**: bounded buffers everywhere; never decode or re-encode video on the hub; no per-frame allocations you can avoid on the phone.
+3. **Easy to use**: zero-config where possible (USB just works, PIN only for Wi-Fi pairing and controls), plain-language errors, `phonecam doctor` explains problems.
+4. **iOS later**: keep anything platform-specific behind the protocol; the hub must not care which app is on the other end.
+
+## Ground rules
+- **Server (Go, `server/`)**: standard library only. No third-party modules (keeps the binary lean and builds offline). Go 1.24.
+- **Android (`android/`)**: Kotlin, Camera2 and MediaCodec directly (no CameraX), minimal AndroidX, no networking libraries. minSdk 29, target the latest SDK; the owner's phone runs Android 13–14.
+- **Web UI (`server/internal/web/ui/`)**: plain HTML/CSS/ES modules, no build step, no frameworks. The Android standalone mode ships the same files.
+- Ask Sam (the owner) before changing protocol semantics, ports, or anything in DECISIONS.md. Make reasonable calls yourself on internals, and record notable ones in DECISIONS.md.
+- Keep user-facing text plain and short (logs, UI, errors).
+
+## Build and test (must pass before every commit)
+```bash
+cd server
+gofmt -l .            # must print nothing
+go vet ./...
+go test ./...         # unit tests; MP4 tests need ffmpeg/ffprobe
+./scripts/e2e-hub.sh  # whole hub against the fake phone app (needs ffmpeg, curl, python3)
+```
+Tools for testing without a phone:
+- `server/tools/fakecam`: fake **Phonecam app** (protocol client, multipath, controls, audio).
+- `server/tools/fakephone`: fake **scrcpy server** for app-free mode (`phonecam run -debug-source`).
+- `server/scripts/fake-adb`: fake `adb` for testing USB/Wi-Fi selection in app-free mode.
+- `server/internal/camclient`: the reference camera implementation; **port its logic to Kotlin/Swift** (resume buffer, roles, replay).
+
+Android builds happen in GitHub Actions (see ROADMAP phase 2). Whenever you can run Gradle locally, do so before pushing.
+
+## Not yet verified on real hardware
+Nothing has run on a real phone yet. The web UI has been syntax-checked and its WebSocket protocol tested, but it hasn't been opened in a real browser. Phase 1 includes doing that with Playwright/Chromium if available, or asking Sam to try it.

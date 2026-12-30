@@ -1,0 +1,59 @@
+# Architecture
+
+```text
+ PHONE (Android app, later iOS)                     HUB (homelab: one Go binary, `phonecam run`)
+ ┌──────────────────────────────┐                  ┌────────────────────────────────────────────────┐
+ │ Camera2 ─► MediaCodec H.264/5│  USB (adb rev.)  │ ingest   ── multipath sessions, dedupe by seq,  │
+ │ Mic ─► AAC                   │══════════════════│            promotion, pairing, file uploads     │
+ │ protocol client              │  Wi-Fi (standby) │   │                                            │
+ │  • resume buffer (8 MiB)     │──────────────────│   ▼                                            │
+ │  • primary/standby paths     │  USB-AOA (plan)  │ hub      ── per camera: GOP cache + fan-out     │
+ │  • controls, state, caps     │                  │   │  ▲                                         │
+ │  • file upload (recordings)  │                  │   │  └── relay (app-free mode: scrcpy via ADB)  │
+ │ standalone mode: same web UI │                  │   ├──► web: UI, /ws/stream (WebCodecs), API    │
+ └──────────────────────────────┘                  │   ├──► rtsp server (OBS media source, VLC)     │
+                                                    │   ├──► record (MP4, faststart) + phone uploads │
+                                                    │   └──► forward (optional push to RTSP server)  │
+                                                    └────────────────────────────────────────────────┘
+```
+
+## Server packages (`server/internal/…`)
+| package | role |
+|---|---|
+| `wire` | protocol framing and message types (docs/PROTOCOL.md) |
+| `camclient` | reference **camera** implementation (spec for the apps; used by tests and `tools/fakecam`) |
+| `ingest` | accepts app connections; multipath roles, resume, dedupe, pairing tokens, file transfer |
+| `hub` | camera registry; zero-copy fan-out, GOP cache, lossy/lossless subscribers, state/caps/events |
+| `relay` | app-free mode: ADB device selection (USB/Wi-Fi failover, mDNS), scrcpy session, controls |
+| `adb`, `scrcpy` | adb CLI wrapper; embedded scrcpy-server v5.0.1 and its stream demuxer |
+| `h26x`, `aac` | bitstream helpers: Annex-B, parameter sets, codec strings, avcC/hvcC, ADTS |
+| `mp4` | fragmented MP4 writer + faststart rewrite (recordings; reusable for HLS later) |
+| `record` | recording manager, recordings folder, quota, crash recovery |
+| `rtsp` | RTSP **server** (read-only) and RTSP **publisher** (forward) |
+| `web` | HTTP API, PIN auth (HMAC cookies, rate limit), WebSocket media, embedded UI |
+| `config` | small YAML-subset config with validation |
+
+`cmd/phonecam` wires them together and keeps `adb reverse tcp:7701` alive for every USB phone, so the app reaches the hub over the cable with no setup.
+
+## Ports (defaults)
+- `8080` web UI, API, browser streams
+- `8554` RTSP
+- `7701` phone app (Wi-Fi, and USB via `adb reverse`)
+
+## Failure handling
+| failure | what happens |
+|---|---|
+| USB cable pulled | hub sees the primary path die (socket error or 2 s silence), promotes Wi-Fi with `resume_from`; phone replays from its buffer; viewers see no gap beyond the switch time |
+| cable back | hub promotes USB again, demotes Wi-Fi; duplicates are dropped by seq |
+| phone buffer overrun / encoder restart | `discontinuity` → viewers resync at the next keyframe |
+| slow viewer | its queue overflows → it skips to the next keyframe; others unaffected |
+| recorder | lossless queue (4096 frames); new file on codec change; fragmented file survives crashes |
+| hub restart | phone reconnects every 500 ms; pairing tokens persist in `data_dir/pairings.json` |
+| app not running | app-free mode (scrcpy) takes over if USB debugging is on |
+
+## Memory budget (targets)
+- Hub: ~24 MiB worst-case GOP cache per camera, 256-frame queue per viewer (references, not copies), recorder index ~24 B/frame. Target RSS < 60 MB with one 1080p30 camera and a few viewers.
+- Phone: 8 MiB resume buffer, encoder output buffers reused, no Java object per frame beyond the ByteBuffer copy needed for the buffer.
+
+## Browser playback
+`/ws/stream/<id>` sends `init` (WebCodecs codec strings), then `[track u8][flags u8][pts i64 µs][data]` frames; keyframes carry SPS/PPS in-band. `player.js` decodes with WebCodecs. Live mode draws on decode and skips to keyframes when it falls behind. Delay mode anchors phone timestamps to the wall clock plus the delay, and schedules audio on the same clock.

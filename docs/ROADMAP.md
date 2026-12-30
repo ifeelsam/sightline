@@ -1,0 +1,80 @@
+# Roadmap
+
+Work top to bottom. Tick `[x]` as tasks land (in the same commit as the work). Each phase ends with a tag (`v0.N.0`) once its acceptance checks pass. If a task turns out wrong or unnecessary, strike it through with a one-line reason instead of deleting it.
+
+---
+
+## Phase 0: Hub core ✅ (done, `v0.1.0`)
+- [x] Wire protocol spec (`docs/PROTOCOL.md`) and Go implementation (`internal/wire`)
+- [x] Hub fan-out with GOP cache, lossy/lossless subscribers (`internal/hub`)
+- [x] App ingest: multipath primary/standby, resume by seq, dedupe, pairing PIN/tokens, resumable file uploads (`internal/ingest`)
+- [x] Reference camera client + fake app (`internal/camclient`, `tools/fakecam`)
+- [x] MP4 recorder: fragmented while recording, faststart on stop, H.264/H.265 + AAC (`internal/mp4`, `internal/record`)
+- [x] RTSP server with AAC (`internal/rtsp/server.go`)
+- [x] Web: API, PIN login, WebSocket media, UI with live/delay modes, controls, recordings, OBS links (`internal/web`)
+- [x] App-free mode (scrcpy over ADB) as a fallback camera that pauses while the app is online
+- [x] `phonecam` command (`run`, `init`, `doctor`, `pin`, `cameras`, `pair`), `adb reverse` keeper
+- [x] Tests: unit tests, failover test (USB → Wi-Fi → USB, zero frames lost), `scripts/e2e-hub.sh`
+
+## Phase 1: Hub hardening (target `v0.2.0`)
+- [ ] Open the UI in a real browser (Playwright + Chromium if installable, else ask Sam). Check that Live and Delay modes play, audio unmutes, controls render from caps, the recordings tab works, and the clean view suits OBS. Fix what's broken.
+- [ ] Unit tests for `web` (auth: cookie signing, rate limit, PIN-off mode; API errors; WebSocket init/keyframe-first) and `record` (quota, recovery of `.part.mp4`, new file on codec change)
+- [ ] App-free mode end-to-end script again (the old `e2e.sh`/`failover.sh` were removed in the restructure): `tools/fakephone` + `scripts/fake-adb` → hub → check the "usb" camera via RTSP; plus pause/resume when `fakecam` connects and disconnects
+- [ ] mDNS advertisement `_phonecam._tcp` (stdlib UDP multicast responder) so the app finds the hub with no typing; TXT: `name`, `app_port`, `http_port`, `id`
+- [ ] Hub identity: stable `hub_id` in data_dir; include it in WELCOME so a phone can tell hubs apart
+- [ ] `/api/pairings` list/revoke (PIN-protected) and a "Paired phones" section in the UI
+- [ ] Graceful shutdown: send BYE to cameras; stop recordings (done) and flush
+- [ ] Memory check: run 1080p30 + 3 WebSocket viewers + recording for 10 min with `fakecam`; record RSS in this file; fix anything above 60 MB
+- [ ] README: hub quick start, ports, OBS/VLC/call instructions per OS
+- [x] CI workflow `server.yml`: gofmt, vet, test, `e2e-hub.sh` (ubuntu + ffmpeg)
+
+**Acceptance**: CI green; UI verified in Chromium; 10-minute soak passes with the RSS noted.
+
+## Phase 2: Android app MVP (target `v0.3.0`)
+Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Package `dev.ifeelsam.phonecam`.
+- [ ] Gradle project in `android/` (version catalog, a single `app` module); copy `server/internal/web/ui/**` into `assets/ui` at build time (Gradle Copy task, nothing duplicated in git)
+- [ ] GitHub Actions `android.yml`: build release APK on every push, sign it with a keystore stored as repo secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; the README explains how Sam creates them once), and upload as an artifact; attach to GitHub Releases on tags
+- [ ] Capture: Camera2 session with an encoder input surface (and a preview surface when the app is visible); fixed AE target FPS range `[fps,fps]`; orientation handled with the encoder `rotation` hint
+- [ ] Encode: MediaCodec H.264 (H.265 if supported), CBR/VBR, keyframe interval, `request-sync-frame` for `keyframe`; send codec config as Annex-B
+- [ ] Audio: AudioRecord → MediaCodec AAC-LC 48 kHz mono 128 kbps; ASC from the codec's csd-0
+- [ ] Protocol client: port `camclient` (session id, global seq, 8 MiB resume buffer starting at a keyframe, roles, replay, ping 500 ms / dead 2 s); one sender thread per path with a bounded queue; file transfer
+- [ ] Paths: USB via `127.0.0.1:7701` (works when the hub has set up `adb reverse`), Wi-Fi via hub address (NSD discovery of `_phonecam._tcp` + manual entry); always keep both up
+- [ ] Pairing: PIN entry when the hub refuses Wi-Fi; token stored in encrypted prefs
+- [ ] Controls: `set` (camera_id, size, fps, codec, bitrate, zoom, torch, focus incl. tap point, exposure EV/lock, AWB lock, stabilization, mic), `keyframe`; send `caps` and `state` (incl. battery, charging, temperature)
+- [ ] Foreground service (type camera|microphone) with persistent notification (stream state, path, stop button); wake lock; start on app launch and from a Quick Settings tile
+- [ ] UI: one screen with the preview, connection status per path, hub picker, settings; plain language
+- [ ] Test against the real hub with Sam's phone (ask him to run it; collect `adb logcat` if it fails)
+
+**Acceptance**: the APK installs; the phone streams to the hub over USB with Wi-Fi standby; pulling the cable keeps the stream going (the hub log shows the switch); controls work from the web UI.
+
+## Phase 3: Recording on the phone, snapshots, standalone mode (target `v0.4.0`)
+- [ ] `record_start/stop`: MediaRecorder (or a second MediaCodec + MediaMuxer) on its own capture surface at "high"/"max" quality (up to the sensor's best video size, 50–100 Mbit/s, stabilization on); save to app storage/MediaStore
+- [ ] Auto-upload finished recordings via FILE_OFFER (resumable; retry after reconnect); delete or keep per setting
+- [ ] `snapshot`: ImageReader JPEG at full resolution → upload as `kind: snapshot`
+- [ ] `recording` event with state, duration, bytes; shown in the web UI
+- [ ] Standalone mode: built-in HTTP + WebSocket server in the app serving `assets/ui` and the same API subset (`/api/info`, `/api/cameras`, `/ws/stream/{id}`, control, record (phone only), recordings list/download) with the same PIN rules; toggle in app settings
+- [ ] Thermal/battery guard: warn in `state` when hot; optional auto-reduce of fps/bitrate (off by default)
+
+**Acceptance**: recording on the phone during a USB pull still uploads completely afterwards; a browser on the LAN can watch and control the phone with no hub running.
+
+## Phase 4: USB without debugging (AOA) (target `v0.5.0`)
+- [ ] Hub: pure-Go usbfs driver (ioctls on `/dev/bus/usb`): detect Android phones, switch them to accessory mode (AOA v2, `accessory+adb` PID 0x2D01 so ADB/immich-relay keep working), bulk-pipe a `net.Conn` into `ingest.Handle(conn, "usb-aoa")`; udev rule in `packaging/`
+- [ ] Android: `UsbAccessory` intent filter (launches the app on plug-in, which also satisfies foreground-start rules), read/write bulk streams as a path
+- [ ] Prefer AOA over adb-reverse when both exist; document the one-time "always open Phonecam" prompt
+
+**Acceptance**: with USB debugging **off**, plugging the phone in starts streaming over USB; immich-relay (debugging on) keeps working when it is on.
+
+## Phase 5: Viewing and call extras (target `v0.6.0`)
+- [ ] HLS (fMP4 segments via `internal/mp4`) at `/hls/<id>/index.m3u8` for old browsers and players
+- [ ] Linux virtual webcam helper: `phonecam webcam --device /dev/video10` (spawns ffmpeg to v4l2loopback; documented)
+- [ ] Windows/macOS: document OBS Virtual Camera; evaluate a small native helper later
+- [ ] Multi-camera grid view in the UI
+- [ ] Optional motion-triggered recording (cheap: keyframe-size/bitrate heuristic on the hub, no decoding)
+
+## Phase 6: iOS app (target `v0.7.0`)
+- [ ] Swift, AVFoundation capture, VideoToolbox H.264/HEVC, AAC; port `camclient`
+- [ ] Paths: Wi-Fi; USB via **usbmuxd**: the hub dials the phone (hub-side usbmuxd client in Go, `wire.PathUSBMux`); the app listens on a local port
+- [ ] Same controls/caps/state; recording + upload; standalone mode if feasible
+
+## Later / ideas
+- AV1 when phones encode it widely · end-to-end encryption for Wi-Fi paths (Noise/TLS with the pairing token) · remote access via Tailscale docs · Home Assistant integration.
