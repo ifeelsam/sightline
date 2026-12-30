@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end test of the hub with the fake phone app (no phone needed):
 # two paths (USB + Wi-Fi), audio, RTSP, PIN auth, controls, recording and the
-# browser WebSocket. Needs Go, ffmpeg, ffprobe, curl and python3.
+# browser WebSocket. Needs Go, ffmpeg, ffprobe, curl, python3 and Node 22.7+.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
@@ -68,5 +68,7 @@ while time.time()-t<2:
         else: a+=1
 assert init and init['video']['codec'].startswith('avc1.') and init['audio']['codec']=='mp4a.40.2' and firstkey and v>30 and a>30, (init,v,a,firstkey)
 PY"
+check "MSE fallback builds MP4 that decodes cleanly" "node $ROOT/scripts/mse-dump.mjs ws://127.0.0.1:28080/ws/stream/default mse && \
+  for t in video audio; do [ \$(ffprobe -v error -count_packets -show_entries stream=nb_read_packets -of csv=p=0 mse-\$t.mp4) -gt 30 ] && [ -z \"\$(ffmpeg -v error -i mse-\$t.mp4 -f null - 2>&1)\" ] || exit 1; done"
 echo "--- hub log"; cat hub.log
 $pass

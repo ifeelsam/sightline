@@ -57,3 +57,5 @@
 
 ## Browser playback
 `/ws/stream/<id>` sends `init` (WebCodecs codec strings), then `[track u8][flags u8][pts i64 µs][data]` frames; keyframes carry SPS/PPS in-band. `player.js` decodes with WebCodecs. Live mode draws on decode and skips to keyframes when it falls behind. Delay mode anchors phone timestamps to the wall clock plus the delay, and schedules audio on the same clock.
+
+Without WebCodecs (plain `http://`), `mse.js` plays the same WebSocket stream: `init` also carries an MP4 header per track (`mp4`, base64, from `internal/mp4`), and the browser wraps each frame in its own MP4 fragment. The picture is still drawn to the same canvas. Standalone mode must send those headers too.

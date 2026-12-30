@@ -1,9 +1,13 @@
-// Sightline player: WebSocket + WebCodecs. No dependencies.
+import { MS, MsePlayer } from '/mse.js';
+
+// Sightline player: WebSocket + WebCodecs, or MSE (mse.js) where the browser
+// hides WebCodecs, which is every plain http:// page except localhost.
 // mode "live": draw frames as soon as they decode (lowest latency).
 // mode "delay": buffer `delayMs`, then play on the phone's timestamps (smooth).
 // The delay buffer holds encoded frames; only the next DECODE_AHEAD_MS are decoded,
 // because decoded frames are huge and hardware decoders stall when many are held.
 const DECODE_AHEAD_MS = 200;
+const WEBCODECS = 'VideoDecoder' in window;
 
 export class Player {
   constructor(canvas, opts = {}) {
@@ -23,7 +27,7 @@ export class Player {
     requestAnimationFrame(this._raf);
   }
 
-  static supported() { return 'VideoDecoder' in window; }
+  static supported() { return WEBCODECS || !!MS; }
 
   connect(url) {
     this.url = url;
@@ -35,11 +39,14 @@ export class Player {
     if (delayMs != null) this.delayMs = delayMs;
     if (this.pending.length) this.waitKey = true;
     this._flushQueue();
+    this.mse?.setMode(mode, this.delayMs);
   }
 
   setMuted(m) {
     this.muted = m;
     this._stopAudio();
+    this.mse?.setMuted(m);
+    if (!WEBCODECS) return;
     if (!m && !this.ac) this.ac = new AudioContext({ latencyHint: 'interactive' });
     if (this.ac) (m ? this.ac.suspend() : this.ac.resume());
   }
@@ -81,6 +88,8 @@ export class Player {
     try { this.vdec?.state !== 'closed' && this.vdec?.close(); } catch {}
     try { this.adec?.state !== 'closed' && this.adec?.close(); } catch {}
     this.vdec = this.adec = null;
+    this.mse?.close();
+    this.mse = null;
     this._flushQueue();
     this.drawn = false;
   }
@@ -103,6 +112,15 @@ export class Player {
     this._resetDecoders();
     this.info = m;
     this.waitKey = true;
+    if (!WEBCODECS) {
+      this.mse = new MsePlayer(m, {
+        mode: this.mode, delayMs: this.delayMs, muted: this.muted,
+        onframe: (v) => { this.stats.latencyMs = this.mse.aheadMs; this._paint(v, v.videoWidth, v.videoHeight); },
+        // Reconnecting starts over from a keyframe; pointless if the codec is unsupported.
+        onerror: (msg, fatal) => { this.on('error', msg); if (!fatal) this.ws.close(); },
+      });
+      return;
+    }
     this.vdec = new VideoDecoder({
       output: (f) => this._frame(f),
       error: (e) => { this.on('error', 'video decoder: ' + e.message); this.waitKey = true; this._reinitVideo(); },
@@ -127,7 +145,9 @@ export class Player {
     const track = dv.getUint8(0), key = dv.getUint8(1) & 1;
     const pts = Number(dv.getBigInt64(2));
     const data = new Uint8Array(buf, 10);
-    if (track === 0) {
+    if (this.mse) {
+      this.mse.push(track, key, pts, data);
+    } else if (track === 0) {
       if (this.mode === 'live') {
         this.lastArrival = performance.now();
         this._decode({ key, pts, data });
@@ -201,15 +221,19 @@ export class Player {
   }
 
   _draw(f) {
-    const c = this.canvas;
-    if (c.width !== f.displayWidth || c.height !== f.displayHeight) {
-      c.width = f.displayWidth;
-      c.height = f.displayHeight;
-      this.on('size', { width: c.width, height: c.height });
-    }
-    this.ctx2d.drawImage(f, 0, 0);
+    this._paint(f, f.displayWidth, f.displayHeight);
     if (this.lastArrival) this.stats.latencyMs = Math.round(performance.now() - this.lastArrival);
     f.close();
+  }
+
+  _paint(src, width, height) {
+    const c = this.canvas;
+    if (c.width !== width || c.height !== height) {
+      c.width = width;
+      c.height = height;
+      this.on('size', { width, height });
+    }
+    this.ctx2d.drawImage(src, 0, 0);
     if (!this.drawn) { this.drawn = true; this.on('playing'); }
   }
 

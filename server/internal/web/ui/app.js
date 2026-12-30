@@ -76,18 +76,11 @@ function select(id) {
   player = new Player($('#video'), { mode, delayMs: delay, muted, on: onPlayer });
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   if (Player.supported()) player.connect(`${proto}://${location.host}/ws/stream/${encodeURIComponent(id)}`);
-  else overlay(noVideoReason());
+  else overlay('This browser cannot play the video. Use a recent Chrome, Edge, Safari or Firefox, or open the RTSP link in VLC.');
   setModeButtons(mode, delay);
   renderControls();
   renderUse();
   loadFiles();
-}
-
-function noVideoReason() {
-  // Browsers only offer WebCodecs on https:// pages and on localhost.
-  return window.isSecureContext
-    ? 'This browser cannot play the video. Use a recent Chrome, Edge, Safari or Firefox, or open the RTSP link in VLC.'
-    : 'Browsers block this video player on plain http:// pages. Open the RTSP link (see “Use it”) in VLC or OBS instead.';
 }
 
 function onPlayer(type, m) {
@@ -121,7 +114,7 @@ function onPlayer(type, m) {
     case 'stats':
       recStatus = m.recording;
       renderPill(m.online, m.path);
-      $('#stats').textContent = m.online ? `${m.fps} fps · ${(m.kbps / 1000).toFixed(1)} Mbit/s · ${m.viewers} watching${player.mode === 'live' ? ` · ${player.stats.latencyMs} ms decode` : ''}` : '';
+      $('#stats').textContent = m.online ? `${m.fps} fps · ${(m.kbps / 1000).toFixed(1)} Mbit/s · ${m.viewers} watching${player.mode === 'live' ? ` · ${player.stats.latencyMs} ms ${player.mse ? 'buffer' : 'decode'}` : ''}` : '';
       renderRec();
       break;
     case 'error':
@@ -180,7 +173,11 @@ function bindUI() {
     };
   }
   $('#refreshFiles').onclick = loadFiles;
-  document.querySelectorAll('code.copy').forEach((c) => (c.onclick = () => navigator.clipboard?.writeText(c.textContent).then(() => toast('Copied'))));
+  document.querySelectorAll('code.copy').forEach((c) => (c.onclick = () => {
+    // Plain http:// pages have no clipboard access: select the text instead.
+    if (navigator.clipboard) navigator.clipboard.writeText(c.textContent).then(() => toast('Copied'));
+    else getSelection().selectAllChildren(c);
+  }));
   $('#video').onclick = tapToFocus;
   // Browsers start audio only after a click; OBS needs none.
   if (clean) document.onpointerdown = () => { if (!player.muted) player.setMuted(false); };

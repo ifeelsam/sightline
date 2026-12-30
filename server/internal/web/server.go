@@ -27,6 +27,7 @@ import (
 
 	"github.com/ifeelsam/sightline/server/internal/h26x"
 	"github.com/ifeelsam/sightline/server/internal/hub"
+	"github.com/ifeelsam/sightline/server/internal/mp4"
 	"github.com/ifeelsam/sightline/server/internal/record"
 	"github.com/ifeelsam/sightline/server/internal/wire"
 )
@@ -384,7 +385,7 @@ func (s *Server) deleteFile(w http.ResponseWriter, r *http.Request) {
 
 // stream sends a camera's encoded frames to a browser. Messages:
 //
-//	text   {"type":"init", video:{codec,width,height,fps}, audio:{codec,sample_rate,channels,config}}
+//	text   {"type":"init", video:{codec,width,height,fps,mp4}, audio:{codec,sample_rate,channels,config,mp4}}
 //	text   {"type":"state"|"online"|"resync"|"stats", ...}
 //	binary [u8 track][u8 flags: 1=key][i64 pts µs][data]
 //
@@ -461,11 +462,13 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 				}
 				init := map[string]any{"type": "init", "video": map[string]any{
 					"codec": codecStr, "width": info.Video.Width, "height": info.Video.Height, "fps": info.Video.FPS,
+					"mp4": mp4Header(mp4.Track{Video: true, Codec: info.Video.Codec, Width: info.Video.Width, Height: info.Video.Height, Params: params}),
 				}}
 				hasAudio = info.Audio != nil && len(asc) >= 2
 				if hasAudio {
 					init["audio"] = map[string]any{"codec": h26x.AudioCodecString(asc), "sample_rate": info.Audio.SampleRate,
-						"channels": info.Audio.Channels, "config": base64.StdEncoding.EncodeToString(asc)}
+						"channels": info.Audio.Channels, "config": base64.StdEncoding.EncodeToString(asc),
+						"mp4": mp4Header(mp4.Track{Codec: "aac", ASC: asc, SampleRate: info.Audio.SampleRate, Channels: info.Audio.Channels})}
 				}
 				b, _ := json.Marshal(init)
 				if ws.write(opText, b) != nil {
@@ -492,6 +495,12 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// mp4Header is the base64 MP4 header of one track, for browsers without WebCodecs.
+func mp4Header(t mp4.Track) string {
+	b, _ := mp4.InitSegment([]mp4.Track{t}) // cannot fail: the parameter sets are complete
+	return base64.StdEncoding.EncodeToString(b)
 }
 
 func annexB(nalus [][]byte) []byte {
