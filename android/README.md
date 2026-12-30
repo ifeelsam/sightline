@@ -18,12 +18,14 @@ Every APK must be signed with the same key, or updates will not install over the
 ```bash
 keytool -genkeypair -v -keystore sightline.jks -alias sightline -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Sightline
 base64 < sightline.jks | tr -d '\n' | gh secret set ANDROID_KEYSTORE_B64
-gh secret set ANDROID_KEYSTORE_PASSWORD   # asks for the value
-gh secret set ANDROID_KEY_PASSWORD        # the same password
 gh secret set ANDROID_KEY_ALIAS --body sightline
+gh secret set ANDROID_KEYSTORE_PASSWORD
+gh secret set ANDROID_KEY_PASSWORD
 ```
 
-Keep `sightline.jks` out of the repo (`.gitignore` already skips it). Until the secrets exist, builds get a throwaway signature and releases are refused.
+The last two ask for a value: type the password you chose for `keytool`, the same one both times.
+
+Then move `sightline.jks` out of the project folder to somewhere backed up (`.gitignore` skips it, but `git clean -fdx` would delete it). Until the secrets exist, builds get a throwaway signature and releases are refused.
 
 ## Build and test
 Needs JDK 21, the Android SDK and Go.
