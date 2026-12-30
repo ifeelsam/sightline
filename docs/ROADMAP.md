@@ -35,7 +35,7 @@ Work top to bottom. Tick `[x]` as tasks land (in the same commit as the work). E
 ## Phase 2: Android app MVP (target `v0.3.0`)
 Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Package `dev.ifeelsam.sightline`.
 - [x] Gradle project in `android/` (version catalog, a single `app` module); copy `server/internal/web/ui/**` into `assets/ui` at build time (Gradle Copy task, nothing duplicated in git)
-- [ ] GitHub Actions `android.yml`: build release APK on every push, sign it with a keystore stored as repo secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; the README explains how Sam creates them once), and upload as an artifact; attach to GitHub Releases on tags
+- [x] GitHub Actions `android.yml`: build release APK on every push, sign it with a keystore stored as repo secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; the README explains how Sam creates them once), and upload as an artifact; attach to GitHub Releases on tags
 - [x] Capture: Camera2 session with an encoder input surface (and a preview surface when the app is visible); fixed AE target FPS range `[fps,fps]`; orientation handled on the GPU (raw video has no rotation tag)
 - [x] Encode: MediaCodec H.264 (H.265 if supported), CBR/VBR, keyframe interval, `request-sync-frame` for `keyframe`; send codec config as Annex-B
 - [x] Audio: AudioRecord → MediaCodec AAC-LC 48 kHz mono 128 kbps; ASC from the codec's csd-0
@@ -48,6 +48,7 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 - [x] Emulator check (Android 14 and 17) against the real hub
   - 2026-12-30: recording on the hub while USB was cut 3 times: no video or audio frame missing. Also recovered from a hub restart, a killed app and another app taking the camera. The browser suite passes (WebCodecs and MSE). App memory is steady at about 82 MB.
   - Emulators cannot check: H.265, 60 fps, 4K, real autofocus, light and stabilization, the front camera when the phone is turned, mDNS over a real network, heat.
+- [ ] Signing key: Sam creates it and adds the four `ANDROID_*` secrets (steps in `android/README.md`)
 - [ ] Test against the real hub with Sam's phone (ask him to run it; collect `adb logcat` if it fails)
 
 **Acceptance**: the APK installs; the phone streams to the hub over USB with Wi-Fi standby; pulling the cable keeps the stream going (the hub log shows the switch); controls work from the web UI.

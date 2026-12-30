@@ -27,7 +27,8 @@ docs(roadmap): tick phase 1 mDNS task
 ```
 
 ## Branches, tags, releases
-- `main` is always green. Work on short-lived branches named by phase, e.g. `p1/mdns`, `p2/android-capture`. Merge with **rebase or fast-forward** (linear history), not squash, so the per-step commits stay.
+- `main` is always green. Work on short-lived branches named by phase, e.g. `p1/mdns`, `p2/android-capture`. Push them to GitHub as you go. When a branch is done and CI is green, merge it into `main` as it is (fast-forward, or a merge commit if `main` moved on): no rebasing, no squashing.
+- Each phase has a GitHub issue. Tick its tasks there as well as in `docs/ROADMAP.md`, and close it when the acceptance checks pass.
 - When a phase's acceptance checks pass: tag `v0.N.0` on `main` and write release notes from the commit summaries. The Android workflow attaches the APK to the release.
 - Breaking protocol changes bump `proto` in `docs/PROTOCOL.md` and must keep the hub accepting the previous version for one release.
 
