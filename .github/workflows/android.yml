@@ -1,0 +1,60 @@
+name: android
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: ["android/**", "server/**", "docs/PROTOCOL.md", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", "server/**", "docs/PROTOCOL.md", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write # attach the APK to releases
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Signing key
+        if: env.HAS_KEY == 'true'
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: No signing key
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::warning::No signing key: this APK has a throwaway signature and will not install over another one. See android/README.md."
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "::error::Releases need the signing key"; exit 1; fi
+      - run: ./gradlew testDebugUnitTest lintDebug
+      - run: ./scripts/interop.sh
+      - run: ./gradlew assembleRelease
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - run: cp app/build/outputs/apk/release/app-release.apk sightline.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sightline-apk
+          path: android/sightline.apk
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" sightline.apk --clobber
