@@ -3,6 +3,7 @@ package mp4
 import (
 	"bufio"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/ifeelsam/sightline/server/internal/h26x"
@@ -28,7 +29,7 @@ type Recorder struct {
 	held     []*heldSample
 	base     int64 // recording start, µs
 	Started  time.Time
-	bytes    int64
+	bytes    atomic.Int64 // read by status requests while recording
 }
 
 type heldSample struct {
@@ -163,12 +164,12 @@ func (r *Recorder) writeFragment() error {
 		return err
 	}
 	r.pos += int64(len(frag))
-	r.bytes = r.pos
+	r.bytes.Store(r.pos)
 	return r.w.Flush()
 }
 
 // Bytes written so far.
-func (r *Recorder) Bytes() int64 { return r.bytes }
+func (r *Recorder) Bytes() int64 { return r.bytes.Load() }
 
 // Finish closes the recording and writes the faststart MP4. If the rewrite
 // fails, the fragmented .part.mp4 is kept (it plays in most players).

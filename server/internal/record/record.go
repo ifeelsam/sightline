@@ -29,6 +29,7 @@ type Manager struct {
 
 type session struct {
 	stop    chan struct{}
+	once    sync.Once // closes stop: two people may press Stop together
 	done    chan struct{}
 	started time.Time
 	file    string
@@ -43,10 +44,15 @@ func NewManager(dir string, maxBytes int64, log *slog.Logger) *Manager {
 }
 
 // recover finishes recordings interrupted by a crash: the fragmented
-// .part.mp4 is playable, so it is simply renamed.
+// .part.mp4 is playable, so it is simply renamed. An empty one (it died within
+// the first second) has nothing to keep.
 func (m *Manager) recover() {
 	filepath.Walk(m.Dir, func(p string, info os.FileInfo, err error) error {
 		if err == nil && strings.HasSuffix(p, ".mp4.part.mp4") {
+			if info.Size() == 0 {
+				os.Remove(p)
+				return nil
+			}
 			final := strings.TrimSuffix(p, ".mp4.part.mp4") + "_recovered.mp4"
 			os.Rename(p, final)
 			m.log.Info("recovered interrupted recording", "file", final)
@@ -70,7 +76,11 @@ func (m *Manager) Status(cam string) Status {
 	if s == nil {
 		return Status{}
 	}
-	return Status{Recording: true, Since: s.started, File: filepath.Base(s.file), Bytes: s.bytes()}
+	st := Status{Recording: true, Since: s.started, Bytes: s.bytes()}
+	if s.file != "" { // still waiting for the first keyframe
+		st.File = filepath.Base(s.file)
+	}
+	return st
 }
 
 // Start records a camera until Stop. Changing codec settings mid-recording
@@ -106,14 +116,14 @@ func (m *Manager) Stop(cam string) error {
 	if s == nil {
 		return errors.New("not recording")
 	}
-	close(s.stop)
+	s.once.Do(func() { close(s.stop) })
 	<-s.done
 	return nil
 }
 
 func (m *Manager) run(c *hub.Camera, sub *hub.Sub, s *session) {
 	var rec *mp4.Recorder
-	gen := -1
+	gen, hasAudio := -1, false
 	part := 0
 	finish := func() {
 		if rec == nil {
@@ -138,8 +148,10 @@ func (m *Manager) run(c *hub.Camera, sub *hub.Sub, s *session) {
 				continue
 			}
 			info := c.Info()
-			if rec == nil || info.Gen != gen {
-				if f.Track != wire.TrackVideo || !f.Key {
+			// f.Gen, not info.Gen: frames from before a codec change may still be
+			// queued, and belong in the old file.
+			if rec == nil || f.Gen != gen {
+				if f.Track != wire.TrackVideo || !f.Key || f.Gen != info.Gen {
 					continue
 				}
 				finish()
@@ -161,7 +173,7 @@ func (m *Manager) run(c *hub.Camera, sub *hub.Sub, s *session) {
 					m.log.Warn("cannot create recording", "err", err)
 					return
 				}
-				gen = info.Gen
+				gen, hasAudio = f.Gen, len(tracks) > 1
 				r := rec
 				m.mu.Lock()
 				s.file, s.bytes = path, r.Bytes
@@ -169,7 +181,7 @@ func (m *Manager) run(c *hub.Camera, sub *hub.Sub, s *session) {
 			}
 			track := 0
 			if f.Track == wire.TrackAudio {
-				if info.Audio == nil || info.AudioConfig == nil {
+				if !hasAudio {
 					continue
 				}
 				track = 1
@@ -263,6 +275,8 @@ func (m *Manager) SaveSnapshot(cam string, data []byte, ext string) (string, err
 	return p, os.WriteFile(p, data, 0o644)
 }
 
+// enforceQuota deletes the oldest files over the limit, but never the newest: a
+// single recording larger than the limit must not delete itself.
 func (m *Manager) enforceQuota() {
 	if m.MaxBytes <= 0 {
 		return
@@ -272,7 +286,7 @@ func (m *Manager) enforceQuota() {
 	for _, f := range files {
 		total += f.Size
 	}
-	for i := len(files) - 1; i >= 0 && total > m.MaxBytes; i-- {
+	for i := len(files) - 1; i > 0 && total > m.MaxBytes; i-- {
 		p, _ := m.Resolve(files[i].Path)
 		if os.Remove(p) == nil {
 			total -= files[i].Size
