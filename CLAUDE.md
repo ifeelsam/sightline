@@ -44,4 +44,4 @@ cd android
 GitHub Actions builds the signed APK (`.github/workflows/android.yml`). `android/README.md` explains the signing key and emulator testing.
 
 ## Not yet verified on real hardware
-Nothing has run on a real phone yet; the Android app has only run in emulators (Android 14 and 17). The web UI has been checked in Chromium only; OBS, Safari and Firefox are untested.
+Nothing has run on a real phone yet; the Android app has only run in emulators (Android 14 and 17). The web UI has been checked in Chromium only; Safari and Firefox are untested. Sam uses the browser source in OBS and it works (2026-12-31).
