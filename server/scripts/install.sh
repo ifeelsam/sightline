@@ -28,4 +28,4 @@ if command -v systemctl >/dev/null 2>&1; then
   echo "Start it:            systemctl --user enable --now sightline"
   echo "Run while logged out: sudo loginctl enable-linger $USER"
 fi
-echo "Then open http://localhost:8080 . The PIN is shown by: sightline pin"
+echo "Then open http://localhost:7702 . The PIN is shown by: sightline pin"

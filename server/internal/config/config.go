@@ -139,7 +139,7 @@ server:
   # Shown in the browser tab and to the phone app.
   name: homelab
   # Web UI, API and browser streams.
-  http: ":8080"
+  http: ":7702"
   # RTSP for OBS media sources and VLC (rtsp://host:8554/cam/<id>). Empty disables.
   rtsp: ":8554"
   # Where the phone app connects (Wi-Fi, and USB through adb reverse).
@@ -180,7 +180,7 @@ func Defaults() Config {
 			Facing: "back", Size: "1920x1080", FPS: 30, Codec: "h264",
 			BitrateWired: 20_000_000, BitrateWireless: 12_000_000, KeyframeInterval: 1,
 		},
-		Server:  Server{Name: "homelab", HTTP: ":8080", RTSP: ":8554", App: ":7701", PIN: "auto"},
+		Server:  Server{Name: "homelab", HTTP: ":7702", RTSP: ":8554", App: ":7701", PIN: "auto"},
 		Record:  Record{MaxGB: 50},
 		Forward: Forward{WriteTimeout: 5 * time.Second},
 		Relay: Relay{
@@ -441,7 +441,7 @@ func (c Config) Validate() error {
 			add("%s must not be empty", name)
 		} else if a != "" {
 			if _, _, err := net.SplitHostPort(a); err != nil {
-				add("%s must look like :8080 or 0.0.0.0:8080", name)
+				add("%s must look like :7702 or 0.0.0.0:7702", name)
 			}
 		}
 	}

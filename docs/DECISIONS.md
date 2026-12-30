@@ -28,4 +28,5 @@ What the owner (Sam) asked for, and choices already made. Newest at the bottom o
 - **Muting the microphone sends silence** and releases the mic, so streams and recordings keep their audio track.
 - **Pairing tokens on the phone** are encrypted with an Android Keystore key directly (AndroidX's encrypted preferences are deprecated). The app has no backup: pairing belongs to one phone.
 - **The Quick Settings tile opens the app to start the camera**, because Android only lets a visible app take it. Stopping needs no app.
+- **The web page is on port 7702**, not 8080, which Sam uses for something else (2026-12-30). It sits next to the phone app's 7701.
 - **No co-author trailers in commits** (owner's request).
