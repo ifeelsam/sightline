@@ -3,7 +3,7 @@
 Use your phone as a camera for **OBS, video calls, recording (YouTube/X) and the browser**, over **USB and Wi-Fi at the same time**, so pulling the cable doesn't drop the stream.
 
 - **Hub** (`server/`): one Go binary for your homelab. It receives phone cameras and serves them to browsers (live or smooth-delay playback), OBS (browser source or RTSP) and recordings. It also has an app-free mode that streams through USB debugging, with nothing installed on the phone.
-- **Android app** (`android/`): streams the camera and microphone in the background, with full control from the browser. Recording on the phone and a standalone mode without a hub come next.
+- **Android app** (`android/`): streams the camera and microphone in the background, with full control from the browser. It can also record on the phone, and show its picture to browsers without a hub (turn it on in the app's settings).
 - **iOS** later, using the same protocol (`docs/PROTOCOL.md`).
 
 > Status: the hub and the first Android app work together in emulators. Not yet run on a real phone. See `docs/ROADMAP.md`.

@@ -152,6 +152,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         findViewById<TextView>(R.id.status).text = if (e == null) "The camera is off" else CameraService.summary(e)
         findViewById<TextView>(R.id.usb).text = "USB: " + path(e, Wire.USB)
         findViewById<TextView>(R.id.wifi).text = "Wi-Fi: " + path(e, Wire.WIFI)
+        findViewById<TextView>(R.id.web).run { text = e?.webNote(); visibility = if (text.isEmpty()) View.GONE else View.VISIBLE }
         findViewById<Button>(R.id.power).text = if (e == null) "Start" else "Stop"
         findViewById<View>(R.id.hub).isEnabled = e != null
         findViewById<View>(R.id.settings).isEnabled = e != null
@@ -253,6 +254,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val store = Store(this)
         val keep = Switch(this).apply { text = "Keep recordings on the phone after copying them to the hub"; isChecked = store.keepAfterUpload; minHeight = dp(48) }
         val ease = Switch(this).apply { text = "Lower the quality when the phone gets hot"; isChecked = store.easeWhenHot; minHeight = dp(48) }
+        val web = Switch(this).apply { text = "Watch in a browser without a hub. Anyone on the same network can then see the picture and your recordings; the controls need a PIN."; isChecked = store.standalone; minHeight = dp(48) }
+        list.addView(web)
+        picks += { e.setStandalone(web.isChecked) }
         list.addView(keep)
         list.addView(ease)
         picks += { store.keepAfterUpload = keep.isChecked; store.easeWhenHot = ease.isChecked }

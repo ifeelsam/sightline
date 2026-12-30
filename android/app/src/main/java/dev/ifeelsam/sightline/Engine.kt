@@ -19,6 +19,7 @@ import android.view.Surface
 import dev.ifeelsam.sightline.link.CameraClient
 import dev.ifeelsam.sightline.link.Discovery
 import dev.ifeelsam.sightline.link.PathState
+import dev.ifeelsam.sightline.link.WebServer
 import dev.ifeelsam.sightline.link.Wire
 import dev.ifeelsam.sightline.media.AudioEncoder
 import dev.ifeelsam.sightline.media.Camera
@@ -29,6 +30,10 @@ import dev.ifeelsam.sightline.media.Recorder
 import dev.ifeelsam.sightline.media.VideoEncoder
 import dev.ifeelsam.sightline.media.readCaps
 import org.json.JSONObject
+import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -86,6 +91,46 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
     private val outbox = Outbox(library, store, client) { handler.post { sendState() } }
     private val discovery = Discovery(context, handler, ::foundHub)
 
+    private var web: WebServer? = null
+
+    /** Why browsers cannot connect in standalone mode, or null. */
+    @Volatile private var webTrouble: String? = null
+
+    private inner class Site : WebServer.Site {
+        override val name get() = store.name
+        override val version = BuildConfig.VERSION_NAME
+        override val cameraId = "phone"
+        override fun page(name: String) = try { context.assets.open("ui/$name") } catch (_: IOException) { null }
+        override fun control(cmd: JSONObject) = onControl(if (cmd.optString("cmd") in listOf("snapshot", "record_start")) cmd.put("upload", store.paired) else cmd)
+        override fun items() = library.list().map { WebServer.Item(it.name, it.size, it.time, it.photo, { library.open(it.uri) }, { library.delete(it.uri) }) }
+        override fun allowed(local: InetAddress) = local.isLoopbackAddress || local in localAddresses()
+        override fun onTrouble(why: String?) { webTrouble = why; onChange() }
+    }
+
+    /** Turns the phone's own web page on or off. Main thread. */
+    fun setStandalone(on: Boolean) {
+        store.standalone = on
+        if (on == (web != null)) return
+        web?.stop()
+        web = if (on) WebServer(WEB_PORT, store.webPin, store.webSecret, client, Site()).also { it.start() } else null
+        webTrouble = null
+        onChange()
+    }
+
+    /** What to tell people in standalone mode, or null when it is off. */
+    fun webNote(): String? {
+        if (web == null) return null
+        webTrouble?.let { return it }
+        val at = localAddresses().ifEmpty { return "Connect to Wi-Fi, or turn on the hotspot, to watch in a browser" }
+        return "Watch at " + at.joinToString(" or ") { "http://${it.hostAddress}:$WEB_PORT" } + "\nPIN for the controls: ${store.webPin}"
+    }
+
+    /** The phone's addresses on Wi-Fi, hotspot or cable, not on the mobile network or a VPN. */
+    private fun localAddresses(): List<InetAddress> = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList().filter { n -> n.isUp && !n.isLoopback && NOT_LOCAL.none(n.name::contains) }
+            .flatMap { it.inetAddresses.toList() }.filter { it is Inet4Address }
+    }.getOrDefault(emptyList())
+
     private val battery = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = sendState(i)
     }
@@ -116,6 +161,7 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         context.getSystemService(PowerManager::class.java).addThermalStatusListener(context.mainExecutor, thermal)
         tilt.enable()
         outbox.start()
+        setStandalone(store.standalone)
         handler.post {
             orient()
             startEncoder()
@@ -129,6 +175,7 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         context.unregisterReceiver(battery)
         context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
         context.getSystemService(PowerManager::class.java).removeThermalStatusListener(thermal)
+        web?.stop()
         client.stop()
         handler.post {
             endRecording()
@@ -462,5 +509,7 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         const val RETRY_MS = 1000L
         const val ANSWER_S = 6L
         const val NOTICE_MS = 15_000L
+        const val WEB_PORT = 7702 // the same as the hub's
+        val NOT_LOCAL = listOf("rmnet", "ccmni", "pdp", "tun", "ppp", "dummy")
     }
 }

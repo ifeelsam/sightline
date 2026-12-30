@@ -124,7 +124,7 @@ class CameraService : Service() {
                 state(Wire.USB) == PathState.ACTIVE -> "Streaming to $hub over USB" + if (state(Wire.WIFI) == PathState.STANDBY) ", Wi-Fi ready" else ""
                 state(Wire.WIFI) == PathState.ACTIVE -> "Streaming to $hub over Wi-Fi" + if (state(Wire.USB) == PathState.STANDBY) ", USB ready" else ""
                 state(Wire.WIFI) == PathState.NEEDS_PIN -> "Enter the hub PIN to connect"
-                else -> "Looking for the hub"
+                else -> e.webNote()?.substringBefore('\n') ?: "Looking for the hub"
             }
         }
     }

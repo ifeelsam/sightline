@@ -58,7 +58,7 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 - [x] Auto-upload finished recordings via FILE_OFFER (resumable; retry after reconnect); delete or keep per setting
 - [x] `snapshot`: ImageReader JPEG at full resolution → upload as `kind: snapshot`
 - [x] `recording` event with state, duration, bytes; shown in the web UI
-- [ ] Standalone mode: built-in HTTP + WebSocket server in the app serving `assets/ui` and the same API subset (`/api/info`, `/api/cameras`, `/ws/stream/{id}`, control, record (phone only), recordings list/download) with the same PIN rules; toggle in app settings
+- [x] Standalone mode: built-in HTTP + WebSocket server in the app serving `assets/ui` and the same API subset (`/api/info`, `/api/cameras`, `/ws/stream/{id}`, control, record (phone only), recordings list/download) with the same PIN rules; toggle in app settings
 - [x] Thermal/battery guard: warn in `state` when hot; optional auto-reduce of fps/bitrate (off by default)
 
 **Acceptance**: recording on the phone during a USB pull still uploads completely afterwards; a browser on the LAN can watch and control the phone with no hub running.

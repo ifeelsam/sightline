@@ -40,6 +40,14 @@
             android:layout_height="wrap_content"
             android:textColor="#CCC" />
 
+        <TextView
+            android:id="@+id/web"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#CCC"
+            android:textIsSelectable="true"
+            android:visibility="gone" />
+
         <LinearLayout
             style="?android:attr/buttonBarStyle"
             android:layout_width="match_parent"

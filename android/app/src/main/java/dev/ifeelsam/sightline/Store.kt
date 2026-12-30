@@ -9,6 +9,7 @@ import android.util.Base64
 import android.util.Log
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.SecureRandom
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -47,6 +48,22 @@ class Store(context: Context) {
     var easeWhenHot: Boolean
         get() = prefs.getBoolean("ease_when_hot", false)
         set(v) = prefs.edit().putBoolean("ease_when_hot", v).apply()
+
+    /** Serve the web page from the phone itself. */
+    var standalone: Boolean
+        get() = prefs.getBoolean("standalone", false)
+        set(v) = prefs.edit().putBoolean("standalone", v).apply()
+
+    /** Unlocks the controls in standalone mode. */
+    val webPin: String get() = prefs.getString("web_pin", null) ?: "%06d".format(SecureRandom().nextInt(1_000_000)).also { put("web_pin", it) }
+
+    /** Signs the cookies of browsers that know the PIN. */
+    val webSecret: ByteArray
+        get() = Base64.decode(
+            prefs.getString("web_secret", null)
+                ?: Base64.encodeToString(ByteArray(32).also(SecureRandom()::nextBytes), Base64.NO_WRAP).also { put("web_secret", it) },
+            Base64.NO_WRAP,
+        )
 
     var hub: SavedHub?
         get() = prefs.getString("hub_host", null)?.let {

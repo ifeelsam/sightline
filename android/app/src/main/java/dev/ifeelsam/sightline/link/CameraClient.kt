@@ -186,6 +186,45 @@ class CameraClient(
         wake.signalAll()
     }
 
+    // ---- standalone mode ----
+
+    /** The latest caps and state events. */
+    fun described() = lock.withLock { caps to state }
+
+    /** Reads the stream for one browser straight from the resume buffer, so a slow one costs no memory. */
+    inner class Viewer {
+        private val first = ArrayDeque<MediaUnit>()
+        private var next = -1L
+        private var sentCaps = described().first
+        private var sentState = described().second
+
+        /** The next event (String) or media (MediaUnit), or null if there is none for [waitMs]. */
+        fun next(waitMs: Long): Any? = lock.withLock {
+            var left = TimeUnit.MILLISECONDS.toNanos(waitMs)
+            while (true) {
+                take()?.let { return it }
+                if (left <= 0) return null
+                left = wake.awaitNanos(left)
+            }
+            @Suppress("UNREACHABLE_CODE") null
+        }
+
+        private fun take(): Any? {
+            if (caps !== sentCaps) return caps.also { sentCaps = it }
+            if (state !== sentState) return state.also { sentState = it }
+            first.removeFirstOrNull()?.let { return it }
+            val key = buffer.newestKey() ?: return null
+            if (next < buffer.first || buffer.end - next > BEHIND && key > next) {
+                // New, or too slow for this stream: go on from the newest picture.
+                if ((configs[Wire.VIDEO] ?: return null).seq > key) return null
+                first += configs.filterNotNull().filter { it.seq < key }.sortedBy { it.seq }
+                next = key
+                return first.removeFirst()
+            }
+            return buffer[next]?.also { next++ }
+        }
+    }
+
     // ---- connections ----
 
     private fun keepConnected(r: Route) {
@@ -517,6 +556,7 @@ class CameraClient(
         const val RETRY_MS = 500L
         const val PING_NS = 500_000_000L
         const val CHUNK = 64 shl 10
+        const val BEHIND = 160 // frames of video and sound, about two seconds
         const val SEND_BUFFER = 256 shl 10
     }
 }

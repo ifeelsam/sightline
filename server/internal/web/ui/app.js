@@ -37,6 +37,7 @@ const control = (cmd) => api(`/api/cameras/${cam}/control`, { method: 'POST', bo
 async function boot() {
   info = await api('/api/info').catch(() => ({}));
   authed = info.authed;
+  if (info.standalone) for (const o of [...$('#recWhere').options]) if (o.value !== 'phone') o.remove();
   document.title = info.name ? `Sightline · ${info.name}` : 'Sightline';
   await loadCams();
   const fromPath = location.pathname.startsWith('/view/') ? decodeURIComponent(location.pathname.slice(6)) : null;
@@ -327,7 +328,7 @@ function renderControls() {
 
   const canPhone = camCaps.record !== false;
   for (const o of $('#recWhere').options) if (o.value !== 'hub') o.disabled = !canPhone;
-  if (!canPhone) $('#recWhere').value = 'hub';
+  if (!canPhone && !info.standalone) $('#recWhere').value = 'hub';
   renderRec();
 }
 
@@ -377,7 +378,7 @@ async function toggleRecord() {
     if (hub || phone) {
       const where = hub && phone ? 'both' : hub ? 'hub' : 'phone';
       await api(`/api/cameras/${cam}/record`, { method: 'POST', body: JSON.stringify({ action: 'stop', where }) });
-      toast(where === 'hub' ? 'Saved on the homelab' : 'Stopped. The phone file will copy to the homelab.');
+      toast(where === 'hub' ? 'Saved on the homelab' : info.standalone ? 'Saved on the phone' : 'Stopped. The phone file will copy to the homelab.');
     } else {
       const where = $('#recWhere').value;
       await api(`/api/cameras/${cam}/record`, { method: 'POST', body: JSON.stringify({ action: 'start', where, quality: $('#recQuality').value }) });
@@ -445,6 +446,7 @@ async function loadFiles() {
 async function loadPhones() {
   $('#phonesBox').hidden = !authed;
   if (!authed) return;
+  if (info.standalone) return void ($('#phonesBox').hidden = true);
   const phones = await api('/api/pairings').catch(() => []);
   const ul = $('#phones');
   ul.innerHTML = phones.length ? '' : '<li class="note">None yet.</li>';
@@ -476,7 +478,7 @@ function renderUse() {
   $('#obsLive').textContent = `${base}&mode=live`;
   $('#obsDelay').textContent = `${base}&mode=delay&delay=2000`;
   $('#rtspUrl').textContent = info.rtsp_port ? `rtsp://${location.hostname}:${info.rtsp_port}/cam/${cam}` : 'RTSP is turned off';
-  $('#pairNote').textContent = info.pin_required
+  $('#pairNote').textContent = info.standalone ? 'This page comes straight from the phone, without a homelab.' : info.pin_required
     ? `In the Sightline app, add this homelab (${location.hostname}) and enter the same PIN you use here. Over USB no PIN is needed.`
     : `In the Sightline app, add this homelab (${location.hostname}).`;
 }

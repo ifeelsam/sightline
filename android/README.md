@@ -44,9 +44,12 @@ In an emulator: run a hub, then `adb reverse tcp:7701 tcp:7701` is the USB path,
 | `link/CameraClient` | protocol client: both paths, roles, resume, file upload (port of `server/internal/camclient`) |
 | `link/ResumeBuffer` | last 8 MiB of encoded media, replayed when the path changes |
 | `link/Discovery` | finds hubs over mDNS |
+| `link/WebServer` | standalone mode: the hub's web page and API, served by the phone |
 | `media/Camera` | Camera2 session, and what each camera can do |
 | `media/GlPipe` | draws camera frames upright into the encoder and the preview |
 | `media/VideoEncoder`, `media/AudioEncoder` | MediaCodec H.264/H.265 and AAC |
+| `media/Recorder`, `media/FragmentWriter`, `media/Mp4` | recording on the phone, readable even after a crash |
+| `Library`, `Outbox` | files in the gallery, and copying them to the hub |
 | `StreamSettings` | every setting, checked against the camera |
 | `Engine` | ties these together; restarts whatever breaks |
 | `CameraService`, `CameraTile`, `MainActivity` | background service, Quick Settings tile, the one screen |
