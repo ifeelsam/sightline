@@ -1,6 +1,8 @@
 #!/bin/sh
 # Installs or updates the Sightline hub for the current user and starts it:
 #   curl -fsSL https://raw.githubusercontent.com/ifeelsam/sightline/main/server/scripts/install.sh | sh
+# On a Mac, the app with the hub inside it instead:
+#   curl -fsSL https://raw.githubusercontent.com/ifeelsam/sightline/main/server/scripts/install.sh | sh -s -- --mac-app
 # In a copy of the repository it builds that copy instead. Settings and
 # recordings are kept. Needs curl and tar; Go is only borrowed if it is missing.
 # SIGHTLINE_PREFIX (default ~/.local) and SIGHTLINE_REF (default main) change
@@ -37,6 +39,13 @@ borrow_go() {
 # Everything is in a function, so a download cut short runs nothing.
 main() {
   [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || fail "run this without sudo: it installs for your own user."
+  case "${1:-}" in
+    "") ;;
+    --mac-app)
+      [ "$(uname -s)" = Darwin ] || fail "the Mac app needs a Mac. Without --mac-app this installs the hub."
+      xcode-select -p >/dev/null 2>&1 || fail "building the app needs Apple's command line tools. Run: xcode-select --install   and then this again." ;;
+    *) fail "unknown option $1" ;;
+  esac
   prefix="${SIGHTLINE_PREFIX:-$HOME/.local}"
   conf="${XDG_CONFIG_HOME:-$HOME/.config}"
   tmp="$(mktemp -d)"
@@ -56,6 +65,11 @@ main() {
     version="$ref-$(date +%Y%m%d)"
   fi
   go_is_new_enough || borrow_go
+  if [ "${1:-}" = --mac-app ]; then
+    INSTALL=1 bash "$root/../mac/scripts/build.sh"
+    echo "Open Sightline from Applications: it lives in the menu bar. Was it running? Quit it there first."
+    return
+  fi
 
   echo "Building..."
   (cd "$root" && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$tmp/sightline" ./cmd/sightline)

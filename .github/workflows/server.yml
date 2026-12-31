@@ -48,6 +48,26 @@ jobs:
           sed -i 's/":9000"/":9001"/' ~/.config/sightline/config.yaml
           if sh < install.sh > out.txt 2>&1; then cat out.txt; exit 1; fi
           grep "9001 is used by another program" out.txt
+  windows: # what the README tells people to run
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - run: GOPROXY=direct GOSUMDB=off go install "github.com/ifeelsam/sightline/server/cmd/sightline@${{ github.event.pull_request.head.sha || github.sha }}"
+      - run: |
+          sightline="$(go env GOPATH)/bin/sightline"
+          "$sightline" run > hub.log 2>&1 &
+          for i in $(seq 30); do curl -sf http://localhost:7702/api/info && break; sleep 1; done
+          "$sightline" pin
+          curl -f http://localhost:7702/ | grep -qi sightline || { cat hub.log; exit 1; }
+          cat hub.log
   webcam: # the virtual webcam, with the real kernel module
     runs-on: ubuntu-latest
     steps:

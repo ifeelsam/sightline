@@ -19,4 +19,19 @@ jobs:
           cache: false # no dependencies
       - run: brew install ffmpeg
       - run: ./scripts/test.sh
+      - run: LOOK="$RUNNER_TEMP/look" PIN=off ./scripts/test.sh # the window and the menu bar panel
       - run: ./scripts/build.sh
+  install: # what the README tells people to run, without Xcode and Go
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cp server/scripts/install.sh "$RUNNER_TEMP" && cd "$RUNNER_TEMP"
+          export PATH=/usr/bin:/bin:/usr/sbin:/sbin SIGHTLINE_REF="$GITHUB_SHA" DEVELOPER_DIR=/Library/Developer/CommandLineTools
+          if command -v go; then exit 1; fi
+          sh -s -- --mac-app < install.sh
+          codesign --verify --deep --strict /Applications/Sightline.app
+          /Applications/Sightline.app/Contents/Helpers/sightline version
+          sh < install.sh
+          ~/.local/bin/sightline version

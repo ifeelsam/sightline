@@ -5,18 +5,49 @@ Use your phone as a camera for **OBS, video calls, recording (YouTube/X) and the
 - **Hub** (`server/`): one Go binary for your homelab. It receives phone cameras and serves them to browsers (live or smooth-delay playback), OBS (browser source or RTSP) and recordings. It also has an app-free mode that streams through USB debugging, with nothing installed on the phone.
 - **Android app** (`android/`): streams the camera and microphone in the background, with full control from the browser. It can also record on the phone, and show its picture to browsers without a hub (turn it on in the app's settings).
 - **iPhone app** (`ios/`): the same over USB and Wi-Fi, but it has to stay open on the screen. Not tried on a real iPhone yet, and you [install it with Xcode](ios/README.md).
-- **Mac app** (`mac/`): a native window for the hub's cameras, controls and recordings. It can also run the hub itself. [Build it](mac/README.md) with one command.
+- **Mac app** (`mac/`): in the menu bar, with the live picture and the controls one click away, and a window for the rest. It can also [run the hub itself](mac/README.md).
 
 > Status: early. The app has been tested mostly in emulators. See `docs/ROADMAP.md`.
 
-## Quick start
-On a Linux computer at home:
+## Install
+**1. The hub**, on the computer that receives the camera. The same command updates it later.
 
+**Linux** (also a Raspberry Pi): installs it, starts it, and prints the address to open and a PIN.
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ifeelsam/sightline/main/server/scripts/install.sh | sh
 ```
+For phones on a cable, add what fits yours:
 
-It prints an address to open and a PIN. Then install the app on the phone from the [releases page](https://github.com/ifeelsam/sightline/releases).
+| | Debian, Ubuntu | Arch | Fedora |
+|---|---|---|---|
+| Android with USB debugging on | `sudo apt install adb` | `sudo pacman -S android-tools` | `sudo dnf install android-tools` |
+| Android without it | `sightline usb-rule \| sudo sh` | same | same |
+| iPhone | `sudo apt install usbmuxd` | `sudo pacman -S usbmuxd` | `sudo dnf install usbmuxd` |
+
+**macOS**: the Mac app, which has the hub inside. Open Sightline from Applications, click its icon in the menu bar and turn on *Run a hub on this Mac*. It only needs Apple's command line tools (`xcode-select --install`).
+```bash
+curl -fsSL https://raw.githubusercontent.com/ifeelsam/sightline/main/server/scripts/install.sh | sh -s -- --mac-app
+```
+Only the hub, without the app: use the Linux command, then `~/.local/bin/sightline run`. Android phones on a cable need USB debugging and `brew install --cask android-platform-tools`.
+
+**Windows** (new, not tried with a real phone): in PowerShell, install Go, then open a new PowerShell for the rest. Allow it in the firewall window for private networks. It runs until you close the window.
+```powershell
+winget install GoLang.Go
+```
+```powershell
+go install github.com/ifeelsam/sightline/server/cmd/sightline@main
+sightline run
+```
+Android phones on a cable need USB debugging and `winget install Google.PlatformTools`.
+
+**2. The app on the phone**
+
+- **Android** (10 or newer): download `sightline.apk` from the [releases page](https://github.com/ifeelsam/sightline/releases) on the phone and open it. Or from a computer, with USB debugging on:
+  ```bash
+  curl -fLO https://github.com/ifeelsam/sightline/releases/download/android-preview-6/sightline.apk
+  adb install -r sightline.apk
+  ```
+- **iPhone** (iOS 16 or newer): [with Xcode on a Mac](ios/README.md).
 
 **[The guide](docs/GUIDE.md)** covers the rest: connecting the phone, OBS, video calls, recording, using it without a hub, and fixing problems.
 
