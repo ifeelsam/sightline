@@ -38,7 +38,9 @@ Needs JDK 21, the Android SDK and Go.
 
 `./scripts/usb-emulator.sh emulator-5554` tests USB without debugging in an Android 17 emulator, with the hub running inside it.
 
-In an emulator: run a hub, then `adb reverse tcp:7701 tcp:7701` is the USB path, and the hub address `10.0.2.2` is the Wi-Fi path. Turn the phone with `adb emu rotate`.
+`./scripts/emulator.sh emulator-5554` tests the rest in any emulator, against a hub on this computer: both paths, a pulled cable, turning, recording, photos, the phone's own web page, the background and a crash (about 2 minutes).
+
+By hand: run a hub, then `adb reverse tcp:7701 tcp:7701` is the USB path, and the hub address `10.0.2.2` is the Wi-Fi path. Turn the phone with `adb emu rotate`.
 
 ## How it fits together
 | File | Job |

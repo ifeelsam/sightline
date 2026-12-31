@@ -11,7 +11,6 @@ serial="${1:?which emulator? see: adb devices}"
 app=dev.ifeelsam.sightline
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"; adb -s "$serial" forward --remove "tcp:${port:-0}" 2>/dev/null || true' EXIT
 sh() { adb -s "$serial" shell "$@"; }
-port="$(adb -s "$serial" forward tcp:0 tcp:7710)"
 api() { curl -s "http://127.0.0.1:$port$1"; }
 wait_for() { # what, seconds, command...
   local what=$1 n=$2; shift 2
@@ -66,6 +65,7 @@ for t in cmd/sightline tools/fakemtp; do
   (cd ../server && CGO_ENABLED=0 GOOS=linux GOARCH="$(sh uname -m | sed 's/aarch64.*/arm64/;s/x86_64.*/amd64/')" go build -o "$tmp/" "./$t")
 done
 adb -s "$serial" root >/dev/null; adb -s "$serial" wait-for-device; sleep 1
+port="$(adb -s "$serial" forward tcp:0 tcp:7710)" # after root, which drops it
 sh 'pkill sightline; pkill fakemtp; pkill -f "[p]hone.sh watch"; rm -rf /data/local/tmp/usb/hub; mkdir -p /data/local/tmp/usb' || true
 adb -s "$serial" push "$tmp"/* /data/local/tmp/usb/ >/dev/null 2>&1
 sh 'cd /data/local/tmp/usb; chmod 755 sightline fakemtp; sh phone.sh setup; (./fakemtp /dev/usb-ffs/fakemtp > mtp.log 2>&1 &); setprop sys.boot_completed 0; stop; start'
