@@ -477,8 +477,14 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
         sendState()
     }
 
-    private fun takePhoto(upload: Boolean, answer: CompletableFuture<String?>) {
-        val cam = camera ?: return answer.complete("The camera is not running").let {}
+    /** Waits for a camera that is just being opened again, e.g. in another size. */
+    private fun takePhoto(upload: Boolean, answer: CompletableFuture<String?>, tries: Int = 30) {
+        val cam = camera
+        if (cam?.running != true) {
+            if (stopped || tries == 0) answer.complete("The camera is not running")
+            else handler.postDelayed({ takePhoto(upload, answer, tries - 1) }, 100)
+            return
+        }
         cam.photo(total()) { jpeg, why ->
             if (jpeg != null) outbox.photo(jpeg, upload)
             answer.complete(if (jpeg != null) null else why)

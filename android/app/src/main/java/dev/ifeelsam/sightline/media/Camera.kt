@@ -170,6 +170,9 @@ class Camera(
         }
     }
 
+    /** False while the camera is still opening. */
+    val running get() = session != null
+
     /** Takes a photo turned by [rotation] without stopping the video. [done] gets the JPEG, or null and the reason. */
     fun photo(rotation: Int, done: (ByteArray?, String) -> Unit) {
         val camera = device
