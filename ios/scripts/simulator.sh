@@ -12,17 +12,19 @@ API=http://127.0.0.1:33080
 DERIVED=${DERIVED:-build/simulator}
 SIM=$(xcrun simctl create sightline-e2e "${DEVICE:-iPhone 17}" ${RUNTIME:+"$RUNTIME"}) || exit 1
 PIDS=()
+step() { echo "[$SECONDS s] $*"; }
 cleanup() {
   kill "${PIDS[@]}" 2>/dev/null
   [ -n "${KEEP:-}" ] && { echo "simulator $SIM, files in $WORK"; return; }
   xcrun simctl shutdown "$SIM"; xcrun simctl delete "$SIM"; rm -rf "$WORK"
 }
 trap cleanup EXIT
-xcrun simctl boot "$SIM" &
+step "building the hub and the app"
 (cd ../server && go build -o "$WORK/" ./cmd/sightline ./tools/fakeusbmuxd) || exit 1
 xcodebuild -project Sightline.xcodeproj -scheme Sightline -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$DERIVED" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" build >"$WORK/build.log" 2>&1 || { grep -E "error" "$WORK/build.log"; exit 1; }
-wait
+step "starting the simulator"
+xcrun simctl boot "$SIM"
 cat > "$WORK/cfg.yaml" <<CFG
 device:
   mode: off
@@ -38,8 +40,10 @@ plug() { "$WORK/fakeusbmuxd" -socket "$WORK/mux" -app 127.0.0.1:33711 >/dev/null
 plug
 USBMUXD_SOCKET_ADDRESS="UNIX:$WORK/mux" "$WORK/sightline" run -config "$WORK/cfg.yaml" >"$WORK/hub.log" 2>&1 & PIDS+=($!)
 disown
-xcrun simctl bootstatus "$SIM" >/dev/null || { echo "the simulator does not start"; exit 1; }
+# The first start of a new iOS version takes minutes. perl, because macOS has no "timeout".
+perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$SIM" >"$WORK/boot.log" || { tail -5 "$WORK/boot.log"; echo "the simulator does not start"; exit 1; }
 xcrun simctl install "$SIM" "$DERIVED/Build/Products/Debug-iphonesimulator/Sightline.app" || exit 1
+step "running the checks"
 launch() { xcrun simctl launch "$SIM" $APP -cablePort 33711 -testHub 127.0.0.1:33701 -testHeld 90 >/dev/null; }
 
 failed=0

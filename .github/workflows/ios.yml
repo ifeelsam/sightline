@@ -31,4 +31,6 @@ jobs:
           go-version: "1.24"
           cache: false
       - run: brew install ffmpeg
+      - run: xcodebuild -version && xcrun simctl list runtimes && sysctl -n hw.ncpu hw.memsize
       - run: ./scripts/simulator.sh
+        timeout-minutes: 25
