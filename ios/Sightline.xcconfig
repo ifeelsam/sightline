@@ -1,0 +1,7 @@
+// To run on your iPhone, create Local.xcconfig next to this file (git ignores it):
+//   DEVELOPMENT_TEAM = your team id
+//   PRODUCT_BUNDLE_IDENTIFIER = something.unique.sightline   (only with a free Apple account)
+MARKETING_VERSION = 0.7.0
+CURRENT_PROJECT_VERSION = 1
+PRODUCT_BUNDLE_IDENTIFIER = dev.ifeelsam.sightline
+#include? "Local.xcconfig"

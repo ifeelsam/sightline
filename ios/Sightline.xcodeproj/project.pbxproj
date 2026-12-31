@@ -1,0 +1,152 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		5160000000000000000000A1 /* Sightline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sightline.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5160000000000000000000A2 /* Sightline.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Sightline.xcconfig; sourceTree = "<group>"; };
+		5160000000000000000000A3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+
+		5160000000000000000000B1 /* Sightline */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sightline; sourceTree = "<group>"; };
+		5160000000000000000000B2 = {
+			isa = PBXGroup;
+			children = (
+				5160000000000000000000B1 /* Sightline */,
+				5160000000000000000000A2 /* Sightline.xcconfig */,
+				5160000000000000000000A3 /* Info.plist */,
+				5160000000000000000000B3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5160000000000000000000B3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5160000000000000000000A1 /* Sightline.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+
+		5160000000000000000000C1 /* Sightline */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5160000000000000000000E1;
+			buildPhases = (
+				5160000000000000000000D1 /* Sources */,
+				5160000000000000000000D2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5160000000000000000000B1 /* Sightline */,
+			);
+			name = Sightline;
+			productName = Sightline;
+			productReference = 5160000000000000000000A1 /* Sightline.app */;
+			productType = "com.apple.product-type.application";
+		};
+
+		5160000000000000000000C2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2730;
+			};
+			buildConfigurationList = 5160000000000000000000E2;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5160000000000000000000B2;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5160000000000000000000B3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5160000000000000000000C1 /* Sightline */,
+			);
+		};
+
+		5160000000000000000000D1 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5160000000000000000000D2 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+
+		5160000000000000000000F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5160000000000000000000A2 /* Sightline.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5160000000000000000000F2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5160000000000000000000A2 /* Sightline.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5160000000000000000000F3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sightline;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Sightline streams this phone's camera to your computer.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Sightline finds your computer on this network and streams to it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Sightline sends sound along with the picture.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5160000000000000000000F4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sightline;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Sightline streams this phone's camera to your computer.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Sightline finds your computer on this network and streams to it.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Sightline sends sound along with the picture.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+
+		5160000000000000000000E1 = {isa = XCConfigurationList; buildConfigurations = (5160000000000000000000F3 /* Debug */, 5160000000000000000000F4 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		5160000000000000000000E2 = {isa = XCConfigurationList; buildConfigurations = (5160000000000000000000F1 /* Debug */, 5160000000000000000000F2 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = 5160000000000000000000C2 /* Project object */;
+}

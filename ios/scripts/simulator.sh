@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# The real app in the iPhone simulator against the real hub: USB through a fake
+# usbmuxd, Wi-Fi, settings, a pulled cable, recordings, photos and a crash. The
+# picture is a test pattern, because the simulator has no camera.
+# Needs Xcode, Go, ffmpeg and python3. KEEP=1 leaves the simulator for a look;
+# RUNTIME and DEVICE choose another one, e.g. RUNTIME=iOS26.2.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+WORK=$(mktemp -d /tmp/sightline.XXXX) # short: a socket's path has a limit
+APP=dev.ifeelsam.sightline
+API=http://127.0.0.1:33080
+DERIVED=${DERIVED:-build/simulator}
+SIM=$(xcrun simctl create sightline-e2e "${DEVICE:-iPhone 17}" ${RUNTIME:+"$RUNTIME"}) || exit 1
+PIDS=()
+cleanup() {
+  kill "${PIDS[@]}" 2>/dev/null
+  [ -n "${KEEP:-}" ] && { echo "simulator $SIM, files in $WORK"; return; }
+  xcrun simctl shutdown "$SIM"; xcrun simctl delete "$SIM"; rm -rf "$WORK"
+}
+trap cleanup EXIT
+xcrun simctl boot "$SIM" &
+(cd ../server && go build -o "$WORK/" ./cmd/sightline ./tools/fakeusbmuxd) || exit 1
+xcodebuild -project Sightline.xcodeproj -scheme Sightline -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath "$DERIVED" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" build >"$WORK/build.log" 2>&1 || { grep -E "error" "$WORK/build.log"; exit 1; }
+wait
+cat > "$WORK/cfg.yaml" <<CFG
+device:
+  mode: off
+server:
+  name: Testhub
+  http: "127.0.0.1:33080"
+  rtsp: "127.0.0.1:33554"
+  app: "127.0.0.1:33701"
+  pin: "4321"
+  data_dir: $WORK/data
+CFG
+plug() { "$WORK/fakeusbmuxd" -socket "$WORK/mux" -app 127.0.0.1:33711 >/dev/null 2>&1 & MUX=$!; disown; PIDS+=("$MUX"); }
+plug
+USBMUXD_SOCKET_ADDRESS="UNIX:$WORK/mux" "$WORK/sightline" run -config "$WORK/cfg.yaml" >"$WORK/hub.log" 2>&1 & PIDS+=($!)
+disown
+xcrun simctl bootstatus "$SIM" >/dev/null || { echo "the simulator does not start"; exit 1; }
+xcrun simctl install "$SIM" "$DERIVED/Build/Products/Debug-iphonesimulator/Sightline.app" || exit 1
+launch() { xcrun simctl launch "$SIM" $APP -cablePort 33711 -testHub 127.0.0.1:33701 -testHeld 90 >/dev/null; }
+
+failed=0
+check() { local what=$1; shift; if "$@"; then echo "PASS $what"; else echo "FAIL $what"; [ -f "${f:-}" ] && facts "$f"; failed=1; fi; }
+facts() { echo "  $1: $(streams "$1") $(seconds "$1") s"; ffmpeg -v error -i "$1" -fps_mode passthrough -f null - 2>&1 | head -5; }
+# cam EXPRESSION: true once the Python expression about camera c holds (20 s).
+cam() {
+  for _ in $(seq 80); do
+    curl -s $API/api/cameras | python3 -c "
+import json,sys
+c=json.load(sys.stdin)[0]; paths={p['kind']:p['primary'] for p in c['paths'] or []}; state=c.get('state') or {}; video=(c.get('streams') or {}).get('video') or {}
+sys.exit(not ($1))" 2>/dev/null && return
+    sleep 0.25
+  done
+  curl -s $API/api/cameras | cut -c1-3000; return 1
+}
+get() { curl -s $API/api/cameras | python3 -c "import json,sys; c=json.load(sys.stdin)[0]; print($1)"; }
+control() { curl -s -b "$WORK/jar" -d "$1" "$API/api/cameras/$CAM/control" | grep -q '"ok":true'; }
+# arrives PATTERN: prints the newest matching file once it is on the hub.
+arrives() { for _ in $(seq 80); do f=$(ls -t "$WORK"/data/recordings/*/$1 2>/dev/null | head -1); [ -n "$f" ] && { echo "$f"; return; }; sleep 0.25; done; return 1; }
+streams() { ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 "$1" | tr '\n' ' '; }
+clean() { [ -z "$(ffmpeg -v error -i "$1" -fps_mode passthrough -f null - 2>&1)" ]; }
+seconds() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
+
+launch
+check "streams over USB with Wi-Fi ready, paired by the cable" cam "paths=={'usbmux':True,'wifi':False} and c['fps']>25"
+CAM=$(get "c['id']")
+curl -s -c "$WORK/jar" -d '{"pin":"4321"}' $API/api/login >/dev/null
+ffmpeg -v error -y -rtsp_transport tcp -i "rtsp://127.0.0.1:33554/cam/$CAM" -t 3 -c copy "$WORK/live.mkv"
+check "live stream is upright 1080p with sound and decodes cleanly" eval '[ "$(streams "$WORK/live.mkv")" = "h264,1920,1080 aac " ] && clean "$WORK/live.mkv"' 
+loud=$(ffmpeg -i "$WORK/live.mkv" -af volumedetect -vn -f null - 2>&1 | sed -n 's/.*mean_volume: -\([0-9]*\).*/\1/p')
+check "the test tone is in it (-${loud:-?} dB)" test "${loud:-99}" -lt 25
+
+gen=$(get "c['streams']['gen']")
+kill "$MUX"
+check "Wi-Fi takes over when the cable is pulled" cam "paths=={'wifi':True} and c['fps']>25"
+plug
+check "back to USB when it is plugged in" cam "paths=={'usbmux':True,'wifi':False} and c['fps']>25"
+check "viewers noticed neither" test "$(get "c['streams']['gen']")" = "$gen"
+
+control '{"cmd":"record_start","quality":"high","upload":true}'; check "starts recording on the phone" cam "state['recording']['state']=='recording'"
+sleep 3
+control '{"cmd":"set","size":"1280x720","bitrate":4000000}'; check "the stream changes size meanwhile" cam "video['width']==1280 and state['bitrate']==4000000"
+control '{"cmd":"record_stop"}'
+f=$(arrives '*.mp4'); check "the recording reaches the hub, whole and unaffected" eval '[ "$(streams "$f")" = "h264,1920,1080 aac " ] && clean "$f" && [ "$(seconds "$f" | cut -d. -f1)" -ge 3 ]'
+rm -f "$f"
+control '{"cmd":"set","size":"1920x1080"}'
+control '{"cmd":"record_start","quality":"max","upload":true}'; sleep 3; control '{"cmd":"record_stop"}'
+f=$(arrives '*.mp4'); check "records in 4K while streaming 1080p" eval '[ "$(streams "$f")" = "h264,3840,2160 aac " ] && clean "$f" && cam "video[\"width\"]==1920"'
+rm -f "$f"
+control '{"cmd":"snapshot","upload":true}'
+f=$(arrives 'snapshots/*.jpg'); check "a photo reaches the hub" eval '[ "$(streams "$f")" = "mjpeg,1920,1080 " ]'
+
+control '{"cmd":"set","mic":false}'; control '{"cmd":"set","camera_id":"front"}'
+check "switches to the front camera" cam "video['width']==1280 and state['camera_id']=='front' and c['fps']>25"
+check "refuses what the camera cannot do" eval '! control "{\"cmd\":\"set\",\"torch\":true}"'
+
+control '{"cmd":"record_start","quality":"stream","upload":true}'; sleep 4
+xcrun simctl terminate "$SIM" $APP
+check "the hub notices the app is gone" cam "not c['online']"
+launch
+f=$(arrives '*.mp4'); check "a recording cut off by a crash is sent after the restart, and plays" eval 'clean "$f" && [ "$(seconds "$f" | cut -d. -f1)" -ge 2 ]'
+check "settings survive the restart" cam "c['online'] and state['camera_id']=='front' and state['mic'] is False"
+xcrun simctl io "$SIM" screenshot "$WORK/screen.png" >/dev/null 2>&1
+[ $failed = 0 ] || { echo "--- hub log"; tail -30 "$WORK/hub.log"; xcrun simctl spawn "$SIM" log show --last 3m --predicate 'process == "Sightline" AND subsystem == ""' --style compact 2>/dev/null | tail -30; }
+exit $failed
