@@ -504,7 +504,11 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
 
     // ---- hub ----
 
-    private fun useWifi(hub: SavedHub) = client.setAddress(Wire.WIFI, hub.host, hub.port, store.token(hub.id))
+    /** The hub at the other end of the cable, last time there was one. */
+    @Volatile private var cableHub = ""
+
+    /** An address typed by hand has no id until it answers: probably it is the hub on the cable. */
+    private fun useWifi(hub: SavedHub) = client.setAddress(Wire.WIFI, hub.host, hub.port, store.token(hub.id.ifEmpty { cableHub }))
 
     /** Connects over Wi-Fi to this hub from now on. */
     fun choose(hub: SavedHub) {
@@ -527,13 +531,14 @@ class Engine(private val context: Context, private val onChange: () -> Unit) : C
     override fun onHub(hub: CameraClient.Hub, path: String, token: String?) {
         hubName = hub.name
         if (token != null) store.setToken(hub.id, token)
+        if (path != Wire.WIFI) cableHub = hub.id
         val saved = store.hub
         when {
             // The client already uses the new token on this path.
             path == Wire.WIFI -> if (saved != null) store.hub = saved.copy(id = hub.id, name = hub.name)
             // The cable decides which hub is ours; Wi-Fi then backs it up.
             saved?.id == hub.id -> useWifi(saved)
-            else -> found[hub.id]?.let { choose(SavedHub(it.id, it.name, it.host, it.port)) }
+            else -> found[hub.id]?.let { choose(SavedHub(it.id, it.name, it.host, it.port)) } ?: saved?.let { if (it.id.isEmpty()) useWifi(it) }
         }
         onChange()
     }

@@ -431,7 +431,11 @@ final class Engine: ObservableObject, CameraClientDelegate, WebSite {
         }
     }
 
-    private func useWifi(_ h: SavedHub) { client.setAddress(h.host, h.port, token: store.token(h.id)) }
+    /// The hub at the other end of the cable, last time there was one. Main thread.
+    private var cableHub = ""
+
+    /// An address typed by hand has no id until it answers: probably it is the hub on the cable.
+    private func useWifi(_ h: SavedHub) { client.setAddress(h.host, h.port, token: store.token(h.id.isEmpty ? cableHub : h.id)) }
 
     /// Connects over Wi-Fi to this hub from now on. Main thread.
     func choose(_ h: SavedHub) {
@@ -452,6 +456,7 @@ final class Engine: ObservableObject, CameraClientDelegate, WebSite {
         if let token { store.setToken(hub.id, token) }
         onMain { [self] in
             hubName = hub.name
+            if route != .wifi { cableHub = hub.id }
             if route == .wifi { // the client already uses the new token on this path
                 chosen?.id = hub.id
                 chosen?.name = hub.name
@@ -460,8 +465,8 @@ final class Engine: ObservableObject, CameraClientDelegate, WebSite {
                 useWifi(chosen)
             } else if let h = found[hub.id] {
                 choose(h)
-            } else if let chosen, chosen.id.isEmpty { // typed by hand and not answered yet: probably this hub
-                client.setAddress(chosen.host, chosen.port, token: store.token(hub.id))
+            } else if let chosen, chosen.id.isEmpty {
+                useWifi(chosen)
             }
         }
     }
