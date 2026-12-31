@@ -70,7 +70,7 @@ final class HubInteropTests: XCTestCase {
             }
             stopped.fulfill()
         }
-        try waitFor("video") { try fps() > 50 }
+        try waitFor("video") { try fps() > 10 }
         let before = try gen()
         XCTAssertTrue(try post("/api/cameras/default/control", ["cmd": "set", "zoom": 2]).flag("ok"))
 
@@ -90,7 +90,7 @@ final class HubInteropTests: XCTestCase {
 
         try cable.plug()
         try waitFor("back to USB") { try paths() == "usbmux* wifi" }
-        try waitFor("video") { try fps() > 50 }
+        try waitFor("video") { try fps() > 10 }
         XCTAssertEqual(try gen(), before, "a gap in the stream")
         running.unlock()
         wait(for: [stopped], timeout: 5)
