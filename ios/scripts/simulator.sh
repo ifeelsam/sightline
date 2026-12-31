@@ -20,6 +20,11 @@ cleanup() {
   xcrun simctl shutdown "$SIM"; xcrun simctl delete "$SIM"; rm -rf "$WORK"
 }
 trap cleanup EXIT
+# Ends a run that hangs and says what was busy: GitHub's own time limit loses the log.
+perl -e '$| = 1; sleep $ARGV[1]; $SIG{TERM} = "IGNORE"; print "stopped after $ARGV[1] s; the biggest programs:\n";
+  system("ps -Ao rss,%cpu,etime,comm -m | head -12; sysctl vm.swapusage"); system("pkill", "-P", $ARGV[0]); kill "TERM", $ARGV[0]' $$ "${LIMIT:-900}" &
+PIDS+=($!); disown
+curl() { command curl --max-time 20 "$@"; }
 step "building the hub and the app"
 (cd ../server && go build -o "$WORK/" ./cmd/sightline ./tools/fakeusbmuxd) || exit 1
 xcodebuild -project Sightline.xcodeproj -scheme Sightline -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
