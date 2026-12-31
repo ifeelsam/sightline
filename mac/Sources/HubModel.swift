@@ -14,8 +14,11 @@ import Foundation
     @Published private(set) var note: String?
     @Published var askPin = false
 
+    /// The hub inside this app.
+    let mine = LocalHub()
     private var discovery: Discovery?
     private var polling: Task<Void, Never>?
+    private var loggingIn = false
     private var noteTask: Task<Void, Never>?
     private let defaults = UserDefaults.standard
 
@@ -27,14 +30,46 @@ import Foundation
     /// Starts with the last hub. `-hub host:port` uses that one and looks for no others: for tests.
     func start() {
         if let t = defaults.string(forKey: "hub").flatMap(HubAddress.init(typed:)) { return connect(t, remember: false) }
-        if let saved = defaults.data(forKey: "lastHub").flatMap({ try? JSONDecoder().decode(HubAddress.self, from: $0) }) { connect(saved) }
+        if !mine.wanted, let s = Self.saved { connect(s) }
         discovery = Discovery { [weak self] h in MainActor.assumeIsolated { self?.found(h) } }
+        if mine.wanted { runMine(true) }
     }
 
+    var usesMine: Bool { mine.address != nil && hub == mine.address }
+
+    /// Runs a hub on this Mac and shows it, or goes back to the one before.
+    func runMine(_ on: Bool) {
+        mine.wanted = on
+        if !on {
+            let used = usesMine
+            mine.stop()
+            objectWillChange.send()
+            if used { disconnect(); if let s = Self.saved ?? found.first { connect(s) } }
+            return
+        }
+        mine.start(onReady: { [weak self] a in
+            guard let self else { return }
+            self.found.removeAll { $0.id == self.mine.id }
+            self.connect(a, remember: false)
+        }, onFailure: { [weak self] why in
+            guard let self else { return }
+            self.runMine(false)
+            self.say(why)
+        })
+    }
+
+    private func disconnect() {
+        polling?.cancel()
+        (hub, info, cameras, files, trouble) = (nil, nil, [], [], nil)
+    }
+
+    private static var saved: HubAddress? { UserDefaults.standard.data(forKey: "lastHub").flatMap { try? JSONDecoder().decode(HubAddress.self, from: $0) } }
+
     private func found(_ h: HubAddress) {
+        if h.id == mine.id { return } // already known, at a shorter way
         found = (found.filter { $0.id != h.id } + [h]).sorted { $0.name < $1.name }
         // Follow our hub to a new address; take the first one if there is none yet.
-        if hub == nil || hub?.id == h.id && hub != h { connect(h) }
+        if hub == nil && !mine.wanted || hub?.id == h.id && hub != h { connect(h) }
     }
 
     func connect(_ h: HubAddress, remember: Bool = true) {
@@ -62,6 +97,11 @@ import Foundation
             if info != newInfo { info = newInfo }
             if cameras != shown { cameras = shown }
             trouble = nil
+            if usesMine, !unlocked, !loggingIn, let pin = mine.pin { // this Mac's own hub needs no typing
+                loggingIn = true
+                await login(pin)
+                loggingIn = false
+            }
         } catch {
             if hub?.url == api.base && !Task.isCancelled { trouble = error.localizedDescription }
         }

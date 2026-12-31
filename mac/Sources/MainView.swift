@@ -55,6 +55,8 @@ struct MainView: View {
             ForEach(hub.found, id: \.id) { h in
                 Button("\(h.name) (\(h.host))" + (h.url == hub.hub?.url ? " ✓" : "")) { hub.connect(h) }
             }
+            Toggle("Run a hub on this Mac", isOn: Binding(get: { hub.mine.wanted }, set: { hub.runMine($0) }))
+            if let pin = hub.mine.pin, hub.usesMine { Text("PIN for phones on Wi-Fi: \(pin)") }
             Button("Type an address…") { address = hub.hub.map { "\($0.host):\($0.port)" } ?? ""; typing = true }
             if hub.info?.pinRequired == true {
                 Divider()
@@ -67,8 +69,14 @@ struct MainView: View {
         VStack(spacing: 10) {
             Image(systemName: "video.slash").font(.largeTitle).foregroundStyle(.secondary)
             if hub.hub == nil {
-                Text("Looking for a hub on this network…").font(.title3)
-                Button("Type an address…") { typing = true }
+                Text(hub.mine.wanted ? "Starting the hub…" : "Looking for a hub on this network…").font(.title3)
+                if !hub.mine.wanted {
+                    HStack {
+                        Button("Type an address…") { typing = true }
+                        Button("Run a hub on this Mac") { hub.runMine(true) }
+                    }
+                    Text("With the hub on this Mac, phones can be plugged in here.").foregroundStyle(.secondary)
+                }
             } else if let why = hub.trouble {
                 Text("\(hub.hubName) does not answer").font(.title3)
                 Text(why).foregroundStyle(.secondary)
@@ -77,7 +85,8 @@ struct MainView: View {
                 ProgressView()
             } else {
                 Text("No phone yet").font(.title3)
-                Text("Open the Sightline app on the phone, or plug it into the hub's computer.").foregroundStyle(.secondary)
+                Text("Open the Sightline app on the phone, or plug it into \(hub.usesMine ? "this Mac" : "the hub's computer").").foregroundStyle(.secondary)
+                if hub.usesMine, let pin = hub.mine.pin { Text("Over Wi-Fi the phone asks for this PIN: \(pin)").textSelection(.enabled) }
             }
         }
         .multilineTextAlignment(.center).padding().frame(maxWidth: .infinity, maxHeight: .infinity)

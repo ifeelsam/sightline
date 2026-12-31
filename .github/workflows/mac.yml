@@ -1,0 +1,22 @@
+name: mac
+on:
+  push:
+    paths: ["mac/**", "server/**", ".github/workflows/mac.yml"]
+  pull_request:
+    paths: ["mac/**", "server/**", ".github/workflows/mac.yml"]
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false # no dependencies
+      - run: brew install ffmpeg
+      - run: ./scripts/test.sh
+      - run: ./scripts/build.sh

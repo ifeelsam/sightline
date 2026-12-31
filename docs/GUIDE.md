@@ -16,7 +16,7 @@ It builds the hub, starts it, and prints the address and the **PIN**. The same c
 
 - **USB debugging on?** Then the cable also needs `adb`: `sudo apt install adb` (Debian/Ubuntu) or `sudo pacman -S android-tools` (Arch).
 - **Keep it running while you are logged out**: `sudo loginctl enable-linger $USER`
-- **macOS**: the same command works, but start the hub yourself with `~/.local/bin/sightline run`. USB there needs USB debugging and `adb`.
+- **On a Mac**, use [the Mac app](../mac/README.md) instead: turn on *Run a hub on this Mac* in it. It also shows the cameras of a hub elsewhere.
 
 Open `http://localhost:7702` on that computer. From any other device, use the computer's address instead of `localhost`, for example `http://192.168.1.10:7702`. `hostname -I` shows the address.
 

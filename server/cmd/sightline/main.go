@@ -10,6 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/big"
 	"net"
@@ -153,6 +154,7 @@ func cmdRun(args []string) error {
 	fs, path := flags("run")
 	level := fs.String("log-level", "info", "debug, info, warn or error")
 	debugSource := fs.String("debug-source", "", "app-free mode reads a scrcpy-format stream from HOST:PORT instead of a phone (testing)")
+	child := fs.Bool("until-stdin-closes", false, "stop when standard input closes: for apps that run the hub")
 	fs.Parse(args)
 
 	cfg, found, err := loadConfig(*path)
@@ -176,6 +178,9 @@ func cmdRun(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *child {
+		go func() { io.Copy(io.Discard, os.Stdin); stop() }()
+	}
 
 	hubID, err := loadHubID(cfg.DataDir())
 	if err != nil {

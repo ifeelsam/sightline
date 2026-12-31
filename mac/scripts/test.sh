@@ -7,7 +7,7 @@ WORK=$(mktemp -d)
 PIDS=()
 trap 'kill "${PIDS[@]}" 2>/dev/null; wait 2>/dev/null; rm -rf "$WORK"' EXIT
 (cd ../server && go build -o "$WORK/" ./cmd/sightline ./tools/fakecam) & BUILD=$!
-swift build --build-tests 2>&1 | grep -E "error|warning: [^u]" || true
+swift build --build-tests >"$WORK/build.log" 2>&1 || { grep -E "error" "$WORK/build.log"; exit 1; }
 wait $BUILD
 make() { ffmpeg -v error -y -f lavfi -i testsrc2=size=1280x720:rate=30 -t 10 -g 30 -bf 0 -pix_fmt yuv420p "$@"; }
 make -c:v libx264 -preset veryfast -f h264 "$WORK/v.h264"
@@ -41,5 +41,6 @@ if [ -n "${LOOK:-}" ]; then
   for _ in $(seq 60); do compgen -G "$LOOK/window*.png" >/dev/null && break; sleep 0.5; done
   sleep 1; exit
 fi
-SIGHTLINE_HUB=127.0.0.1:37080 swift test --skip-build 2>&1 | grep -E "error|failed|passed|Executed" || true
-[ "${PIPESTATUS[0]}" = 0 ] || { tail -20 "$WORK/hub.log"; exit 1; }
+SIGHTLINE_BIN="$WORK/sightline" SIGHTLINE_HUB=127.0.0.1:37080 swift test --skip-build >"$WORK/test.log" 2>&1 && ok=1 || ok=0
+grep -E "error|failed|passed \(|Executed" "$WORK/test.log" || true
+[ $ok = 1 ] || { tail -20 "$WORK/hub.log"; exit 1; }

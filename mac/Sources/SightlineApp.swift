@@ -27,6 +27,7 @@ import SwiftUI
                 if recording { Button("Stop recording") { Task { await hub.record(c, .hub, quality: "high") } } }
             }
             Divider()
+            Toggle("Run a hub on this Mac", isOn: Binding(get: { hub.mine.wanted }, set: { hub.runMine($0) }))
             Button("Open Sightline") { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
             Button("Quit") { NSApp.terminate(nil) }
         }

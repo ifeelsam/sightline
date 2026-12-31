@@ -45,6 +45,9 @@ See the table in `android/README.md`. `Engine` owns the camera, the encoders and
 ## iPhone app
 Same shape as the Android app: `Engine` owns the camera (`Media/`), the encoders and the protocol client (`Core/`). `Engine` lives only while the app is on screen. One serial queue takes pictures, encodes them and follows settings; the client has a sender and a reader thread per path. In the simulator a test picture replaces the camera.
 
+## Mac app
+A client of the web API, like the browser page (`mac/`). `LiveStream` turns `/ws/stream` into compressed frames for the system's video layer, which decodes in hardware. `LocalHub` runs the hub binary inside the app with `-until-stdin-closes`, so it ends with the app, also after a crash.
+
 ## Ports (defaults)
 - `7702` web UI, API, browser streams
 - `8554` RTSP
