@@ -16,7 +16,7 @@ Read these first, in order:
 ## Ground rules
 - **Server (Go, `server/`)**: standard library only. No third-party modules (keeps the binary lean and builds offline). Go 1.24.
 - **Android (`android/`)**: Kotlin, Camera2 and MediaCodec directly (no CameraX), minimal AndroidX, no networking libraries. minSdk 29, target the latest SDK; the owner's phone runs Android 13–14.
-- **Web UI (`server/internal/web/ui/`)**: plain HTML/CSS/ES modules, no build step, no frameworks. The Android standalone mode ships the same files.
+- **Web UI (`server/internal/web/ui/`)**: plain HTML/CSS/ES modules, no build step, no frameworks. The standalone modes of the Android and iPhone apps ship the same files.
 - Ask Sam (the owner) before changing protocol semantics, ports, or anything in DECISIONS.md. Make reasonable calls yourself on internals, and record notable ones in DECISIONS.md.
 - Keep user-facing text plain and short (logs, UI, errors).
 

@@ -10,6 +10,9 @@
 		5160000000000000000000A2 /* Sightline.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Sightline.xcconfig; sourceTree = "<group>"; };
 		5160000000000000000000A3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 
+		5160000000000000000000A4 /* ui */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ui; path = ../server/internal/web/ui; sourceTree = SOURCE_ROOT; };
+		5160000000000000000000A5 /* ui in Resources */ = {isa = PBXBuildFile; fileRef = 5160000000000000000000A4 /* ui */; };
+
 		5160000000000000000000B1 /* Sightline */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sightline; sourceTree = "<group>"; };
 		5160000000000000000000B2 = {
 			isa = PBXGroup;
@@ -17,6 +20,7 @@
 				5160000000000000000000B1 /* Sightline */,
 				5160000000000000000000A2 /* Sightline.xcconfig */,
 				5160000000000000000000A3 /* Info.plist */,
+				5160000000000000000000A4 /* ui */,
 				5160000000000000000000B3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -74,7 +78,7 @@
 		};
 
 		5160000000000000000000D1 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		5160000000000000000000D2 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5160000000000000000000D2 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (5160000000000000000000A5 /* ui in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
 
 		5160000000000000000000F1 /* Debug */ = {
 			isa = XCBuildConfiguration;

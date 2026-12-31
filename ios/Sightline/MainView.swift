@@ -73,6 +73,10 @@ struct CameraView: View {
             Text(status).font(.headline)
             Text("USB: " + path(.usb))
             Text("Wi-Fi: " + path(.wifi))
+            // Looks again now and then, because the phone's address can change.
+            TimelineView(.periodic(from: .now, by: 3)) { _ in
+                if let note = engine.webNote { Text(note).textSelection(.enabled) }
+            }
             if engine.uploads > 0 { Text("\(engine.uploads) file\(engine.uploads == 1 ? "" : "s") to copy to the hub") }
             HStack {
                 Button("Hub") { if needsPin { text = ""; askPin = true } else { showHubs = true } }
@@ -192,6 +196,7 @@ private struct SettingsView: View {
     @State var draft: StreamSettings
     @State private var keep = true
     @State private var ease = false
+    @State private var web = false
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -216,6 +221,11 @@ private struct SettingsView: View {
                     if cam.stabilization { Toggle("Stabilization", isOn: $draft.stabilization) }
                 }
                 Section {
+                    Toggle("Watch in a browser without a hub", isOn: $web)
+                } footer: {
+                    Text("Anyone on the same network can then see the picture and your recordings; the controls need a PIN.")
+                }
+                Section {
                     Toggle("Keep recordings on the phone after copying them to the hub", isOn: $keep)
                     Toggle("Lower the quality when the phone gets hot", isOn: $ease)
                 } footer: {
@@ -230,7 +240,7 @@ private struct SettingsView: View {
             .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") {} }
         }
         .navigationViewStyle(.stack)
-        .onAppear { keep = engine.store.keepAfterUpload; ease = engine.store.easeWhenHot }
+        .onAppear { keep = engine.store.keepAfterUpload; ease = engine.store.easeWhenHot; web = engine.store.standalone }
     }
 
     private func save() {
@@ -241,6 +251,6 @@ private struct SettingsView: View {
         let keys = ["camera_id", "size", "fps", "codec", "bitrate", "mic", "torch", "stabilization"]
         let cmd = after.filter { k, v in keys.contains(k) && !(before[k] as? NSObject == v as? NSObject) }
         error = cmd.isEmpty ? nil : engine.set(cmd)
-        if error == nil { dismiss() }
+        if error == nil { engine.setStandalone(web); dismiss() }
     }
 }

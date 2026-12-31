@@ -56,9 +56,6 @@ final class Socket {
 
     func close() { shutdown(fd, SHUT_RDWR) }
 
-    /// Whether both ends are this phone or computer.
-    var isLocal: Bool { address(getpeername).map { $0.hasPrefix("127.") || $0 == "::1" } ?? false }
-
     /// The address this connection came in on.
     var localAddress: String? { address(getsockname) }
     var peerAddress: String? { address(getpeername) }
@@ -132,6 +129,19 @@ func numericHost(_ a: UnsafePointer<sockaddr>) -> String? {
     return String(cString: name)
 }
 
+/// This phone's IPv4 addresses on Wi-Fi, hotspot or cable, not on the mobile network or a VPN.
+func localAddresses() -> [String] {
+    var list: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&list) == 0 else { return [] }
+    defer { freeifaddrs(list) }
+    return sequence(first: list, next: { $0?.pointee.ifa_next }).compactMap { $0?.pointee }.compactMap { i in
+        let name = String(cString: i.ifa_name)
+        guard let a = i.ifa_addr, a.pointee.sa_family == sa_family_t(AF_INET), i.ifa_flags & UInt32(IFF_UP) != 0,
+              name.hasPrefix("en") || name.hasPrefix("bridge") else { return nil }
+        return numericHost(a)
+    }
+}
+
 /// Waits for connections on a port of this phone.
 final class Listener {
     private let fd: Int32
@@ -161,12 +171,12 @@ final class Listener {
     deinit { Darwin.close(fd) }
 
     /// The next connection, or nil when there was none for `seconds`.
-    func accept(_ seconds: Double) throws -> Socket? {
+    func accept(_ seconds: Double, timeout: Double = Socket.deadAfter) throws -> Socket? {
         var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
         let ready = poll(&p, 1, Int32(seconds * 1000))
         if ready == 0 || ready < 0 && errno == EINTR { return nil }
         let c = Darwin.accept(fd, nil, nil)
         if c < 0 { throw LinkError.system("cannot accept") }
-        return Socket(fd: c)
+        return Socket(fd: c, timeout: timeout)
     }
 }

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # The real app in the iPhone simulator against the real hub: USB through a fake
-# usbmuxd, Wi-Fi, settings, a pulled cable, recordings, photos and a crash. The
-# picture is a test pattern, because the simulator has no camera.
-# Needs Xcode, Go, ffmpeg and python3. KEEP=1 leaves the simulator for a look;
+# usbmuxd, Wi-Fi, settings, a pulled cable, recordings, photos, the phone's own
+# web page and a crash. The picture is a test pattern, because the simulator has no camera.
+# Needs Xcode, Go, ffmpeg, python3 and Node 22. KEEP=1 leaves the simulator for a look;
 # RUNTIME and DEVICE choose another one, e.g. RUNTIME=iOS26.2.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 WORK=$(mktemp -d /tmp/sightline.XXXX) # short: a socket's path has a limit
 APP=dev.ifeelsam.sightline
 API=http://127.0.0.1:33080
+PHONE=127.0.0.1:33702
 DERIVED=${DERIVED:-build/simulator}
 SIM=$(xcrun simctl create sightline-e2e "${DEVICE:-iPhone 17}" ${RUNTIME:+"$RUNTIME"}) || exit 1
 PIDS=()
@@ -44,7 +45,7 @@ disown
 perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$SIM" >"$WORK/boot.log" || { tail -5 "$WORK/boot.log"; echo "the simulator does not start"; exit 1; }
 xcrun simctl install "$SIM" "$DERIVED/Build/Products/Debug-iphonesimulator/Sightline.app" || exit 1
 step "running the checks"
-launch() { xcrun simctl launch "$SIM" $APP -cablePort 33711 -testHub 127.0.0.1:33701 -testHeld 90 >/dev/null; }
+launch() { xcrun simctl launch "$SIM" $APP -cablePort 33711 -testHub 127.0.0.1:33701 -testHeld 90 -standalone YES -webPort 33702 -webPin 246810 >/dev/null; }
 
 failed=0
 check() { local what=$1; shift; if "$@"; then echo "PASS $what"; else echo "FAIL $what"; [ -f "${f:-}" ] && facts "$f"; failed=1; fi; }
@@ -100,7 +101,16 @@ rm -f "$f"
 control '{"cmd":"snapshot","upload":true}'
 f=$(arrives 'snapshots/*.jpg'); check "a photo reaches the hub" eval '[ "$(streams "$f")" = "mjpeg,1920,1080 " ]'
 
-control '{"cmd":"set","mic":false}'; control '{"cmd":"set","camera_id":"front"}'
+phone() { curl -s -b "$WORK/phonejar" "${@:2}" "http://$PHONE$1"; }
+check "the phone serves the web page itself" eval 'phone / | cmp -s - ../server/internal/web/ui/index.html'
+check "browsers get its picture and sound" eval 'node ../server/scripts/mse-dump.mjs "ws://$PHONE/ws/stream/phone" "$WORK/own" && clean "$WORK/own-video.mp4" && clean "$WORK/own-audio.mp4" && [ "$(streams "$WORK/own-video.mp4")$(streams "$WORK/own-audio.mp4")" = "h264,1920,1080 aac " ]'
+check "its recordings can be opened there" eval 'phone "/files/$(phone /api/recordings | python3 -c "import json,sys; print([r[\"path\"] for r in json.load(sys.stdin) if r[\"kind\"]==\"recording\"][0])")" -o "$WORK/own.mp4" && clean "$WORK/own.mp4" && [ "$(streams "$WORK/own.mp4")" = "h264,3840,2160 aac " ]'
+mute() { phone /api/cameras/phone/control -d '{"cmd":"set","mic":false}'; }
+check "its controls need the PIN" eval 'mute | grep -q PIN'
+phone /api/login -c "$WORK/phonejar" -d '{"pin":"246810"}' >/dev/null
+check "and work with it" eval 'mute | grep -q "\"ok\":true" && cam "state[\"mic\"] is False"'
+
+control '{"cmd":"set","camera_id":"front"}'
 check "switches to the front camera" cam "video['width']==1280 and state['camera_id']=='front' and c['fps']>25"
 check "refuses what the camera cannot do" eval '! control "{\"cmd\":\"set\",\"torch\":true}"'
 

@@ -82,7 +82,7 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 - [x] Swift, AVFoundation capture, VideoToolbox H.264/HEVC, AAC; port `camclient`
 - [x] Paths: Wi-Fi; USB via **usbmuxd**: the hub dials the phone (hub-side usbmuxd client in Go, `wire.PathUSBMux`); the app listens on a local port
 - [x] Same controls/caps/state; recording + upload
-- [ ] Standalone mode (serve the web page from the iPhone)
+- [x] Standalone mode (serve the web page from the iPhone)
 - [ ] Try it on a real iPhone: camera, microphone, cable, turning the phone, heat
 
 ## Later / ideas

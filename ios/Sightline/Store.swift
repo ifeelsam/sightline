@@ -33,6 +33,23 @@ final class Store {
         return SavedHub(id: "", name: "", host: String(p[0]), port: port)
     }
 
+    /// Standalone mode: show the picture to browsers without a hub.
+    var standalone: Bool { get { d.bool(forKey: "standalone") } set { d.set(newValue, forKey: "standalone") } }
+    /// The same port as the hub's web page.
+    var webPort: Int { let p = d.integer(forKey: "webPort"); return p == 0 ? 7702 : p }
+    /// Unlocks the controls in standalone mode.
+    lazy var webPin: String = d.string(forKey: "webPin") ?? {
+        let pin = String(format: "%06d", Int.random(in: 0..<1_000_000))
+        d.set(pin, forKey: "webPin")
+        return pin
+    }()
+    /// Signs the cookies of browsers that gave the PIN.
+    lazy var webSecret: Data = d.data(forKey: "webSecret") ?? {
+        let secret = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+        d.set(secret, forKey: "webSecret")
+        return secret
+    }()
+
     /// How the phone is held at the start; the simulator cannot be tilted.
     var testHeld: Int { d.integer(forKey: "testHeld") }
 

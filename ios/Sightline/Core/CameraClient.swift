@@ -102,6 +102,7 @@ final class CameraClient {
     private var hubID: String?
     private var caps: JSON?
     private var state: JSON?
+    private var stateChanges = 0
     private var stopped = false
 
     init(_ identity: Identity, delegate: CameraClientDelegate, bufferBytes: Int = 8 << 20) {
@@ -179,7 +180,7 @@ final class CameraClient {
 
     func setCaps(_ json: JSON) { lock.locked { caps = ["type": "caps", "caps": json]; tellAll(caps!) } }
 
-    func setState(_ json: JSON) { lock.locked { state = ["type": "state", "state": json]; tellAll(state!) } }
+    func setState(_ json: JSON) { lock.locked { state = ["type": "state", "state": json]; stateChanges += 1; tellAll(state!) } }
 
     private func tellAll(_ event: JSON) {
         for p in ways.compactMap(\.path) { p.outbox.append(Message(Wire.event, event)) }
@@ -188,6 +189,54 @@ final class CameraClient {
 
     /// Copies a finished file to the hub, after everything queued before it.
     func sendFile(_ file: Outgoing) { lock.locked { uploads.append(Upload(file)); lock.wakeAll() } }
+
+    // MARK: standalone mode
+
+    /// The latest caps and state events.
+    func described() -> (caps: JSON?, state: JSON?) { lock.locked { (caps, state) } }
+
+    enum Seen { case event(JSON), media(MediaUnit) }
+
+    /// Reads the stream for one browser straight from the resume buffer, so a slow one costs no memory.
+    final class Viewer {
+        private static let behind = 160 // frames of video and sound, about two seconds
+        private let client: CameraClient
+        private var first: [MediaUnit] = []
+        private var next = -1
+        private var events: Int
+
+        init(_ c: CameraClient) { client = c; events = c.lock.locked { c.stateChanges } }
+
+        /// The next event or media, or nil if there is none for `seconds`.
+        func next(_ seconds: Double) -> Seen? {
+            let end = now() + seconds
+            return client.lock.locked {
+                while true {
+                    if let s = take() { return s }
+                    if now() >= end || client.stopped { return nil }
+                    client.lock.wait(until: end)
+                }
+            }
+        }
+
+        private func take() -> Seen? {
+            let c = client
+            // What the phone can do does not change while the app runs.
+            if events != c.stateChanges, let s = c.state { events = c.stateChanges; return .event(s) }
+            if !first.isEmpty { return .media(first.removeFirst()) }
+            guard let key = c.buffer.newestKey else { return nil }
+            if next < c.buffer.first || c.buffer.end - next > Self.behind && key > next {
+                // New, or too slow for this stream: go on from the newest picture.
+                guard let v = c.configs[Wire.video], v.seq < key else { return nil }
+                first = c.configs.compactMap { $0 }.filter { $0.seq < key }.sorted { $0.seq < $1.seq }
+                next = key
+                return .media(first.removeFirst())
+            }
+            guard let u = c.buffer[next] else { return nil }
+            next += 1
+            return .media(u)
+        }
+    }
 
     // MARK: connections
 

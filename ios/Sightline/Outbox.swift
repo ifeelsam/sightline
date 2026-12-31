@@ -32,6 +32,13 @@ final class Outbox {
         queue.async { for f in left { self.keep(f, upload: self.store.paired) } }
     }
 
+    /// Finished recordings and photos, newest first.
+    static func files() -> [URL] {
+        func time(_ f: URL) -> Date { (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
+        return all.filter { ["mp4", "jpg"].contains($0.pathExtension) }.map { ($0, time($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+
     static func newRecording() -> URL { unfinished.appendingPathComponent(name("mp4")) }
 
     private static func name(_ type: String) -> String {

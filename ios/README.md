@@ -23,7 +23,7 @@ There is no download: Apple only lets you install apps signed for your own phone
 ## What is different from Android
 - **The app has to stay open.** iOS takes the camera away from apps that are not on screen, and when the phone is locked. *Dim screen* keeps it streaming with a black screen.
 - Recordings and photos are in the Files app, under On My iPhone › Sightline.
-- There is no standalone mode (watching without a hub) yet.
+- Watching without a hub works the same (Settings → *Watch in a browser without a hub*), also only while the app is open.
 
 ## Build and test
 ```bash

@@ -6,7 +6,7 @@ import UIKit
 /// the app is on screen: iOS takes the camera away from apps that are not.
 /// Capture is only touched on `queue`; settings are checked on the caller's
 /// thread so the hub gets an answer straight away.
-final class Engine: ObservableObject, CameraClientDelegate {
+final class Engine: ObservableObject, CameraClientDelegate, WebSite {
     struct Path: Equatable { var state: PathState; var detail: String }
 
     // For the screen. Main thread only.
@@ -20,6 +20,10 @@ final class Engine: ObservableObject, CameraClientDelegate {
     @Published private(set) var recordingSince: Date?
     @Published private(set) var held = 0
     @Published private(set) var uploads = 0
+
+    @Published private var web: WebServer?
+    /// Why browsers cannot connect in standalone mode, or nil.
+    @Published private var webTrouble: String?
 
     /// Gets every picture, on the capture queue. Nil while nobody looks.
     var preview: ((CVPixelBuffer) -> Void)? {
@@ -75,7 +79,6 @@ final class Engine: ObservableObject, CameraClientDelegate {
         chosen = store.testHub ?? store.hub
         angle = store.testHeld
         held = angle
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         client = CameraClient(.init(deviceID: store.deviceID, name: store.name, platform: "ios", appVersion: version), delegate: self)
         outbox = Outbox(store, client) { [weak self] in self?.queue.async { self?.sendState() } }
     }
@@ -89,6 +92,7 @@ final class Engine: ObservableObject, CameraClientDelegate {
         if let chosen { useWifi(chosen) }
         if store.testHub == nil { discovery = Discovery { [weak self] in self?.foundHub($0) } }
         outbox.start()
+        setStandalone(store.standalone)
         for n in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification, ProcessInfo.thermalStateDidChangeNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.readPower() })
         }
@@ -110,6 +114,7 @@ final class Engine: ObservableObject, CameraClientDelegate {
     /// Stops for good; `done` runs once a recording is safely finished.
     func stop(_ done: @escaping () -> Void) {
         discovery?.stop()
+        web?.stop()
         motion.stopAccelerometerUpdates()
         observers.forEach(NotificationCenter.default.removeObserver)
         cableLock.withLock { cable = nil }
@@ -126,6 +131,39 @@ final class Engine: ObservableObject, CameraClientDelegate {
     }
 
     private func onMain(_ f: @escaping () -> Void) { DispatchQueue.main.async(execute: f) }
+
+    // MARK: standalone mode
+
+    /// Turns the phone's own web page on or off. Main thread.
+    func setStandalone(_ on: Bool) {
+        store.standalone = on
+        if on == (web != nil) { return }
+        web?.stop()
+        web = on ? WebServer(port: store.webPort, pin: store.webPin, secret: store.webSecret, client: client, site: self) : nil
+        web?.start()
+        webTrouble = nil
+    }
+
+    /// What to tell people in standalone mode, or nil when it is off.
+    var webNote: String? {
+        if web == nil { return nil }
+        if let webTrouble { return webTrouble }
+        let at = localAddresses()
+        if at.isEmpty { return "Connect to Wi-Fi, or turn on the hotspot, to watch in a browser" }
+        return "Watch at " + at.map { "http://\($0):\(store.webPort)" }.joined(separator: " or ") + "\nPIN for the controls: \(store.webPin)"
+    }
+
+    var name: String { store.name }
+    var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    func page(_ name: String) -> Data? { try? Data(contentsOf: Bundle.main.bundleURL.appendingPathComponent("ui/\(name)")) }
+    func files() -> [URL] { Outbox.files() }
+    func onTrouble(_ why: String?) { onMain { self.webTrouble = why } }
+
+    func command(_ cmd: JSON) -> String? {
+        var cmd = cmd
+        if ["snapshot", "record_start"].contains(cmd.text("cmd")) { cmd["upload"] = store.paired }
+        return onControl(cmd)
+    }
 
     // MARK: commands and settings
 
