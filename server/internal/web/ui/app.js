@@ -347,7 +347,7 @@ function renderControls() {
     add('Focus', sel(c.focus_modes.map((m) => [m, { continuous: 'Continuous', auto: 'Tap to focus', locked: 'Locked', manual: 'Manual' }[m] || m]),
       f.mode || 'continuous', (v) => set({ focus: { mode: v } })));
     if (f.mode === 'manual' && c.min_focus_distance > 0) {
-      slider('Distance', 0, c.min_focus_distance, 0.01, f.distance ?? 0, (x) => (x ? `${(1 / x).toFixed(2)} m` : '∞'), (x) => ({ focus: { mode: 'manual', distance: x } }));
+      slider('Distance', 0, c.min_focus_distance, 0.01, f.distance ?? 0, (x) => (!x ? '∞' : c.focus_metric === false ? `${Math.round(x * 100)}% near` : `${(1 / x).toFixed(2)} m`), (x) => ({ focus: { mode: 'manual', distance: x } }));
     }
   }
   if (c.ev) {

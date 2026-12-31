@@ -179,7 +179,8 @@ All events have `"type"`. Defined types:
   `battery` (%), `charging`, `temperature` (°C), `hot` (bool: too hot to go on
   like this), `uploads` (files still to be copied to the hub). `server/tools/fakecam` sends an example.
 - `caps`: what the phone can do: cameras (id, facing, sizes, fps ranges, zoom
-  range, torch, manual focus, EV range, stabilization modes), codecs, max
+  range, torch, manual focus (distances are 1/metres, or 0 to 1 without a unit
+  when `focus_metric` is false, as on iPhones), EV range, stabilization modes), codecs, max
   bitrate.
 - `reply`: `{"id": <control id>, "ok": true|false, "error": "..."}`
 - `discontinuity`: see §3.
