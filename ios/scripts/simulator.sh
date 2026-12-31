@@ -66,7 +66,7 @@ control() { curl -s -b "$WORK/jar" -d "$1" "$API/api/cameras/$CAM/control" | gre
 arrives() { for _ in $(seq 80); do f=$(ls -t "$WORK"/data/recordings/*/$1 2>/dev/null | head -1); [ -n "$f" ] && { echo "$f"; return; }; sleep 0.25; done; return 1; }
 streams() { ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 "$1" | tr '\n' ' '; }
 # clean FILE: every frame decodes. ffmpeg's null output also complains about frames a few ms apart, which is fine.
-decode() { ffmpeg -v error -err_detect explode -i "$1" -fps_mode passthrough -f null - 2>&1 | grep -v "non monotonically"; }
+decode() { ffmpeg -v repeat+error -err_detect explode -i "$1" -fps_mode passthrough -f null - 2>&1 | grep -v "non monotonically"; }
 clean() { [ -z "$(decode "$1")" ]; }
 seconds() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
 
