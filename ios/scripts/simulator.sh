@@ -44,7 +44,7 @@ launch() { xcrun simctl launch "$SIM" $APP -cablePort 33711 -testHub 127.0.0.1:3
 
 failed=0
 check() { local what=$1; shift; if "$@"; then echo "PASS $what"; else echo "FAIL $what"; [ -f "${f:-}" ] && facts "$f"; failed=1; fi; }
-facts() { echo "  $1: $(streams "$1") $(seconds "$1") s"; ffmpeg -v error -i "$1" -fps_mode passthrough -f null - 2>&1 | head -5; }
+facts() { echo "  $1: $(streams "$1") $(seconds "$1") s"; decode "$1" | head -5; }
 # cam EXPRESSION: true once the Python expression about camera c holds (20 s).
 cam() {
   for _ in $(seq 80); do
@@ -61,13 +61,16 @@ control() { curl -s -b "$WORK/jar" -d "$1" "$API/api/cameras/$CAM/control" | gre
 # arrives PATTERN: prints the newest matching file once it is on the hub.
 arrives() { for _ in $(seq 80); do f=$(ls -t "$WORK"/data/recordings/*/$1 2>/dev/null | head -1); [ -n "$f" ] && { echo "$f"; return; }; sleep 0.25; done; return 1; }
 streams() { ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 "$1" | tr '\n' ' '; }
-clean() { [ -z "$(ffmpeg -v error -i "$1" -fps_mode passthrough -f null - 2>&1)" ]; }
+# clean FILE: every frame decodes. ffmpeg's null output also complains about frames a few ms apart, which is fine.
+decode() { ffmpeg -v error -err_detect explode -i "$1" -fps_mode passthrough -f null - 2>&1 | grep -v "non monotonically"; }
+clean() { [ -z "$(decode "$1")" ]; }
 seconds() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
 
 launch
 check "streams over USB with Wi-Fi ready, paired by the cable" cam "paths=={'usbmux':True,'wifi':False} and c['fps']>25"
 CAM=$(get "c['id']")
 curl -s -c "$WORK/jar" -d '{"pin":"4321"}' $API/api/login >/dev/null
+f="$WORK/live.mkv"
 ffmpeg -v error -y -rtsp_transport tcp -i "rtsp://127.0.0.1:33554/cam/$CAM" -t 3 -c copy "$WORK/live.mkv"
 check "live stream is upright 1080p with sound and decodes cleanly" eval '[ "$(streams "$WORK/live.mkv")" = "h264,1920,1080 aac " ] && clean "$WORK/live.mkv"' 
 loud=$(ffmpeg -i "$WORK/live.mkv" -af volumedetect -vn -f null - 2>&1 | sed -n 's/.*mean_volume: -\([0-9]*\).*/\1/p')
