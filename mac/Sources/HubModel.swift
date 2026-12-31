@@ -13,6 +13,11 @@ import Foundation
     /// Shown for a moment at the bottom of the window.
     @Published private(set) var note: String?
     @Published var askPin = false
+    /// What the window shows; the panel shows the same camera.
+    @Published var chosen: String?
+    @Published var showFiles = UserDefaults.standard.string(forKey: "open") == "recordings"
+    /// The camera to show: the chosen one, or the first that is there.
+    var camera: Camera? { cameras.first { $0.id == chosen } ?? cameras.first(where: \.online) ?? cameras.first }
 
     /// The hub inside this app.
     let mine = LocalHub()
@@ -25,6 +30,7 @@ import Foundation
     /// Changing anything needs the PIN, unless the hub has none.
     var unlocked: Bool { info.map { $0.authed || !$0.pinRequired } ?? false }
     var hubName: String { [info?.name, hub?.name, hub?.host].compactMap { $0 }.first { !$0.isEmpty } ?? "No hub" }
+    var pinHint: String { info?.standalone == true ? "The PIN is in the app on the phone." : "Run \"sightline pin\" on the hub's computer to see the PIN." }
     private var api: HubAPI? { hub.map { HubAPI(base: $0.url) } }
 
     /// Starts with the last hub. `-hub host:port` uses that one and looks for no others: for tests.
@@ -96,7 +102,7 @@ import Foundation
             let shown = list.filter { $0.online || $0.platform != "scrcpy" }
             if info != newInfo { info = newInfo }
             if cameras != shown { cameras = shown }
-            trouble = nil
+            if trouble != nil { trouble = nil }
             if usesMine, !unlocked, !loggingIn, let pin = mine.pin { // this Mac's own hub needs no typing
                 loggingIn = true
                 await login(pin)
@@ -148,7 +154,7 @@ import Foundation
             try await api?.call(method, path, body)
             return api != nil
         } catch {
-            if (error as? HubError)?.code == 401 { askPin = true; await refresh() } else { say(error.localizedDescription) }
+            if (error as? HubError)?.code == 401 { askPin = true; say("That needs the PIN"); await refresh() } else { say(error.localizedDescription) }
             return false
         }
     }

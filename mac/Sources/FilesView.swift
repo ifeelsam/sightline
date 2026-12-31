@@ -4,6 +4,7 @@ import SwiftUI
 /// Recordings and photos on the hub.
 struct FilesView: View {
     @EnvironmentObject private var hub: HubModel
+    @State private var shown = true
     @State private var open: MediaFile?
     @State private var deleting: MediaFile?
     @State private var player = AVPlayer()
@@ -28,7 +29,8 @@ struct FilesView: View {
                 Button { deleting = open } label: { Label("Delete", systemImage: "trash") }.help("Delete from the hub").disabled(open == nil)
             }
         }
-        .task { while !Task.isCancelled { await hub.loadFiles(); try? await Task.sleep(nanoseconds: 5_000_000_000) } }
+        .onWindowShown { shown = $0; if !$0 { player.pause() } }
+        .task { while !Task.isCancelled { if shown { await hub.loadFiles() }; try? await Task.sleep(nanoseconds: 5_000_000_000) } }
         .onChange(of: open) { f in
             player.replaceCurrentItem(with: f.flatMap { $0.isPhoto ? nil : hub.url($0) }.map(AVPlayerItem.init(url:)))
             if f?.isPhoto == false { player.play() }

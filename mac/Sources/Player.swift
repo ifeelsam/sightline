@@ -8,22 +8,28 @@ import SwiftUI
     @Published private(set) var playing = false
     @Published private(set) var stats = LiveStream.Stats()
     @Published private(set) var size = CGSize(width: 16, height: 9)
-    @Published var muted = UserDefaults.standard.bool(forKey: "muted") {
-        didSet { sound.setMuted(muted); UserDefaults.standard.set(muted, forKey: "muted") }
-    }
+    @Published var muted: Bool { didSet { sound.setMuted(muted); UserDefaults.standard.set(muted, forKey: mutedKey) } }
+    private let mutedKey: String
 
     let layer = AVSampleBufferDisplayLayer()
     private let sound = Sound()
     private var stream: LiveStream?
+    private var url: URL?
     private var awake: NSObjectProtocol?
 
-    init() {
+    /// The panel and the window remember their sound apart, so that both open do not echo.
+    init(mutedKey: String = "muted") {
+        UserDefaults.standard.register(defaults: ["panelMuted": true])
+        self.mutedKey = mutedKey
+        muted = UserDefaults.standard.bool(forKey: mutedKey)
         layer.videoGravity = .resizeAspect
         layer.backgroundColor = .black
     }
 
     func play(_ url: URL, camera: String, in hub: HubModel) {
+        if stream != nil && url == self.url { return }
         stop()
+        self.url = url
         sound.setMuted(muted)
         // Watching is using the Mac: keep the screen on.
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Showing a camera")

@@ -22,9 +22,9 @@ final class FrameTests: XCTestCase {
 
     func testClicksOnThePicture() {
         let view = CGSize(width: 1000, height: 1000), wide = CGSize(width: 1600, height: 800)
-        XCTAssertEqual(CameraView.spot(CGPoint(x: 500, y: 500), in: view, picture: wide), CGPoint(x: 0.5, y: 0.5))
-        XCTAssertEqual(CameraView.spot(CGPoint(x: 0, y: 250), in: view, picture: wide), CGPoint(x: 0, y: 0))
-        XCTAssertNil(CameraView.spot(CGPoint(x: 500, y: 100), in: view, picture: wide))
+        XCTAssertEqual(LivePicture.spot(CGPoint(x: 500, y: 500), in: view, picture: wide), CGPoint(x: 0.5, y: 0.5))
+        XCTAssertEqual(LivePicture.spot(CGPoint(x: 0, y: 250), in: view, picture: wide), CGPoint(x: 0, y: 0))
+        XCTAssertNil(LivePicture.spot(CGPoint(x: 500, y: 100), in: view, picture: wide))
     }
 
     func testDatesAndNames() {

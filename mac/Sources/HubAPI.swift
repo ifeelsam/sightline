@@ -94,6 +94,7 @@ struct Camera: Decodable, Equatable, Identifiable {
     var title: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? id }
     var lens: Caps.Lens? { caps?.cameras?.first { $0.id == state?.cameraId } ?? caps?.cameras?.first }
     var phoneRecords: Bool { state?.recording?.state == "recording" }
+    var recording: Bool { hubRecords || phoneRecords }
     var hubRecords: Bool { hubRecording?.recording == true }
 
     var pathName: String {

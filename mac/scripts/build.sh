@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds build/Sightline.app for this Mac. Needs Xcode and Go. INSTALL=1 also copies it to /Applications.
+# Builds build/Sightline.app for this Mac. Needs Apple's command line tools and Go. INSTALL=1 also copies it to /Applications.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=0.8.0
-swift build -c release 2>&1 | grep -E "error|Compiling|Build" | tail -3
+mkdir -p build
+swift build -c release >build/build.log 2>&1 || { grep error build/build.log || tail -20 build/build.log; exit 1; }
 A=build/Sightline.app
 rm -rf $A && mkdir -p $A/Contents/MacOS $A/Contents/Resources $A/Contents/Helpers
 (cd ../server && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o ../mac/$A/Contents/Helpers/sightline ./cmd/sightline)
@@ -29,6 +30,7 @@ cat > $A/Contents/Info.plist <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>LSUIElement</key><true/> <!-- in the menu bar, not in the Dock -->
   <key>NSLocalNetworkUsageDescription</key><string>Sightline finds your hub on this network and shows its cameras.</string>
   <key>NSBonjourServices</key><array><string>_sightline._tcp</string></array>
   <!-- The hub speaks plain http on the home network. -->

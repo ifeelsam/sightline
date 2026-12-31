@@ -89,7 +89,7 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 - [x] Live picture with sound in a native window; finds the hub by itself
 - [x] Camera controls, with the PIN; recording and photos
 - [x] Recordings and photos: browse, play, save, delete
-- [x] Menu bar icon
+- [x] Menu bar app: a panel with the picture and the common controls; the window for the rest
 - [x] Run the hub on the Mac itself, from the app
 - [ ] Try it with a real hub and phone, on Wi-Fi and with the cable in the Mac
 
