@@ -20,6 +20,13 @@ final class FrameTests: XCTestCase {
         for bad in ["", "a b", "https://x", "x:99999", "ftp://x", "http://"] { XCTAssertNil(HubAddress(typed: bad), bad) }
     }
 
+    func testClicksOnThePicture() {
+        let view = CGSize(width: 1000, height: 1000), wide = CGSize(width: 1600, height: 800)
+        XCTAssertEqual(CameraView.spot(CGPoint(x: 500, y: 500), in: view, picture: wide), CGPoint(x: 0.5, y: 0.5))
+        XCTAssertEqual(CameraView.spot(CGPoint(x: 0, y: 250), in: view, picture: wide), CGPoint(x: 0, y: 0))
+        XCTAssertNil(CameraView.spot(CGPoint(x: 500, y: 100), in: view, picture: wide))
+    }
+
     func testDatesAndNames() {
         XCTAssertEqual(hubDate("2026-12-31T10:00:00.123456789+05:30"), hubDate("2026-12-31T04:30:00Z"))
         XCTAssertNotNil(hubDate("2026-12-31T04:30:00Z"))

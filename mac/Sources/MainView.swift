@@ -2,7 +2,9 @@ import SwiftUI
 
 struct MainView: View {
     @EnvironmentObject private var hub: HubModel
-    @State private var chosen: String?
+    /// A camera's id, or the recordings.
+    private static let recordings = "/recordings"
+    @State private var chosen: String? = UserDefaults.standard.string(forKey: "open")
     @State private var typing = false
     @State private var address = ""
     @State private var pin = ""
@@ -12,7 +14,7 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { camera?.id }, set: { chosen = $0 })) {
+            List(selection: Binding(get: { chosen == Self.recordings ? chosen : camera?.id }, set: { chosen = $0 })) {
                 Section("Cameras") {
                     ForEach(hub.cameras) { c in
                         Label {
@@ -24,11 +26,12 @@ struct MainView: View {
                         .tag(c.id)
                     }
                 }
+                if hub.info != nil { Section("Library") { Label("Recordings", systemImage: "film.stack").tag(Self.recordings) } }
             }
             .safeAreaInset(edge: .bottom) { hubMenu.padding(10) }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
-            if let c = camera { CameraView(camera: c).id(c.id) } else { empty }
+            if chosen == Self.recordings && hub.info != nil { FilesView() } else if let c = camera { CameraView(camera: c).id(c.id) } else { empty }
         }
         .overlay(alignment: .bottom) {
             if let n = hub.note { Text(n).padding(.horizontal, 14).padding(.vertical, 8).background(.regularMaterial, in: Capsule()).padding(24) }

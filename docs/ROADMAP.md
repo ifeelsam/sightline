@@ -87,9 +87,9 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 
 ## Phase 7: Mac app (target `v0.8.0`)
 - [x] Live picture with sound in a native window; finds the hub by itself
-- [ ] Camera controls, with the PIN; recording and photos
-- [ ] Recordings and photos: browse, play, save, delete
-- [ ] Menu bar icon
+- [x] Camera controls, with the PIN; recording and photos
+- [x] Recordings and photos: browse, play, save, delete
+- [x] Menu bar icon
 - [ ] Run the hub on the Mac itself, from the app
 
 **Acceptance**: opening the app on a Mac in the same network shows the phone's picture without typing anything; with the hub turned on in the app, a phone plugged into the Mac streams without a homelab.
