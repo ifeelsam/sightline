@@ -79,9 +79,11 @@ Kotlin, minSdk 29, Camera2 + MediaCodec, no CameraX, no network libraries. Packa
 - [ ] Optional motion-triggered recording. Tried from frame sizes on the hub: does not work at constant bitrate (see DECISIONS). The phone would have to detect it, which adds to the protocol: ask Sam
 
 ## Phase 6: iOS app (target `v0.7.0`)
-- [ ] Swift, AVFoundation capture, VideoToolbox H.264/HEVC, AAC; port `camclient`
-- [ ] Paths: Wi-Fi; USB via **usbmuxd**: the hub dials the phone (hub-side usbmuxd client in Go, `wire.PathUSBMux`); the app listens on a local port
-- [ ] Same controls/caps/state; recording + upload; standalone mode if feasible
+- [x] Swift, AVFoundation capture, VideoToolbox H.264/HEVC, AAC; port `camclient`
+- [x] Paths: Wi-Fi; USB via **usbmuxd**: the hub dials the phone (hub-side usbmuxd client in Go, `wire.PathUSBMux`); the app listens on a local port
+- [x] Same controls/caps/state; recording + upload
+- [ ] Standalone mode (serve the web page from the iPhone)
+- [ ] Try it on a real iPhone: camera, microphone, cable, turning the phone, heat
 
 ## Later / ideas
 - AV1 when phones encode it widely · end-to-end encryption for Wi-Fi paths (Noise/TLS with the pairing token) · remote access via Tailscale docs · Home Assistant integration.

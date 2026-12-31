@@ -42,7 +42,14 @@ cd android
 ./gradlew testDebugUnitTest lintDebug assembleRelease
 ./scripts/interop.sh   # the app's protocol client against the real hub
 ```
+iPhone (Xcode, Go, ffmpeg), when `ios/` or the protocol changed:
+```bash
+cd ios
+swift test
+./scripts/interop.sh    # the app's protocol client against the real hub
+./scripts/simulator.sh  # the whole app in the simulator; RUNTIME=iOS26.2 picks an iOS version
+```
 GitHub Actions builds the signed APK (`.github/workflows/android.yml`). `android/README.md` explains the signing key and emulator testing.
 
 ## Not yet verified on real hardware
-Nothing has run on a real phone yet; the Android app has only run in emulators (Android 14 and 17). The web UI has been checked in Chromium only; Safari and Firefox are untested. Sam uses the browser source in OBS and it works (2026-12-31).
+Nothing has run on a real phone yet; the Android app has only run in emulators (Android 14 and 17), and the iPhone app only in the simulator (iOS 26), which has no camera or microphone: `ios/Sightline/Media/Camera.swift` has never run. The web UI has been checked in Chromium only; Safari and Firefox are untested. Sam uses the browser source in OBS and it works (2026-12-31).

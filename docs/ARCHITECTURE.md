@@ -1,7 +1,7 @@
 # Architecture
 
 ```text
- PHONE (Android app, later iOS)                     HUB (homelab: one Go binary, `sightline run`)
+ PHONE (Android or iPhone app)                      HUB (homelab: one Go binary, `sightline run`)
  ┌──────────────────────────────┐                  ┌────────────────────────────────────────────────┐
  │ Camera2 ─► MediaCodec H.264/5│  USB (adb rev.)  │ ingest   ── multipath sessions, dedupe by seq,  │
  │ Mic ─► AAC                   │══════════════════│            promotion, pairing, file uploads     │
@@ -33,6 +33,7 @@
 | `rtsp` | RTSP **server** (read-only) and RTSP **publisher** (forward) |
 | `web` | HTTP API, PIN auth (HMAC cookies, rate limit), WebSocket media, embedded UI |
 | `aoa` | USB without debugging: finds phones, switches them to accessory mode, turns the cable into a `net.Conn` (Linux) |
+| `usbmux` | iPhones over USB: dials the app through usbmuxd, turns the cable into a `net.Conn` |
 | `mdns` | advertises the hub as `_sightline._tcp` so the app finds it |
 | `config` | small YAML-subset config with validation |
 
@@ -41,10 +42,13 @@
 ## Android app
 See the table in `android/README.md`. `Engine` owns the camera, the encoders and the protocol client, inside a foreground service.
 
+## iPhone app
+Same shape as the Android app: `Engine` owns the camera (`Media/`), the encoders and the protocol client (`Core/`). `Engine` lives only while the app is on screen. One serial queue takes pictures, encodes them and follows settings; the client has a sender and a reader thread per path. In the simulator a test picture replaces the camera.
+
 ## Ports (defaults)
 - `7702` web UI, API, browser streams
 - `8554` RTSP
-- `7701` phone app (Wi-Fi, and USB via `adb reverse`)
+- `7701` phone app (Wi-Fi, and USB via `adb reverse`); on an iPhone the app itself listens there, for the cable only
 
 ## Failure handling
 | failure | what happens |

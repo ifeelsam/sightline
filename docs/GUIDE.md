@@ -35,6 +35,8 @@ Open `http://localhost:7702` on that computer. From any other device, use the co
 
 The camera keeps running with the screen off. Stop it from the notification, the app, or the Quick Settings tile.
 
+**iPhone**: [install the app with Xcode](../ios/README.md) (new, not tried on a real iPhone yet). For USB, the hub's computer needs `usbmuxd` (Debian/Ubuntu: `sudo apt install usbmuxd`, Arch: `sudo pacman -S usbmuxd`; macOS has it). Keep the app open: iOS stops the camera when you leave it or lock the phone. **Dim screen** saves the battery meanwhile.
+
 ## 3. Use it in OBS
 1. On the web page, open the **Use it** tab and copy the first address under **OBS**. If OBS runs on another computer, open the web page there first, so the address is right for it.
 2. In OBS, under **Sources**, press **+**, then **Browser**, then **OK**.
